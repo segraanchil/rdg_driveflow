@@ -9,6 +9,7 @@ import PasswordInput from '../components/ui/PasswordInput'
 import PasswordRules, { passwordOk } from '../components/ui/PasswordRules'
 import { apiError, initials } from '../lib/format'
 import { toast } from '../lib/toast'
+import VerifyEmail from '../components/ui/VerifyEmail'
 
 const ROLE_LABEL = { buyer: 'Buyer account', seller: 'Seller account', admin: 'Administrative staff', ceo: 'CEO / Management' }
 
@@ -39,6 +40,7 @@ export default function Account() {
       </div>
 
       <div className="space-y-5">
+        {customer && !user.email_verified_at && <VerifyEmail />}
         {customer && <ProfileCard />}
         {customer && <EmailCard />}
         <PasswordCard />

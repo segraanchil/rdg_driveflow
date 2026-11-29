@@ -67,6 +67,14 @@ apiClient.interceptors.request.use((config) => {
     const method = (config.method || 'get').toLowerCase()
     const kind = ['post', 'put', 'patch', 'delete'].includes(method) ? 'write' : 'read'
     config.__done = trackRequest(kind, kind === 'write' ? loadingMessage(config) : '')
+    // File uploads report how much has been sent, so the loader shows a real percentage.
+    if (kind === 'write' && typeof FormData !== 'undefined' && config.data instanceof FormData) {
+      const own = config.onUploadProgress
+      config.onUploadProgress = (e) => {
+        if (e.total) config.__done.progress((e.loaded / e.total) * 100)
+        own?.(e)
+      }
+    }
   }
   return config
 })

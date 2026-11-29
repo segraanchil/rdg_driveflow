@@ -62,7 +62,8 @@ export function EmptyState({ icon: Icon = Inbox, title, text, action }) {
 /** Segmented tabs with optional counts: [{ key, label, count }]. */
 export function Tabs({ tabs, value, onChange, className = '' }) {
   return (
-    <div className={`-mx-1 mb-5 flex gap-1 overflow-x-auto px-1 pb-1 ${className}`} role="tablist">
+    // Wraps onto a second line on small screens instead of scrolling, so no tab is ever cut off.
+    <div className={`mb-5 flex flex-wrap gap-1.5 ${className}`} role="tablist">
       {tabs.map((t) => {
         const active = t.key === value
         return (

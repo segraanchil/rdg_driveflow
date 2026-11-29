@@ -72,8 +72,9 @@ Route::post('/auth/register', [RegisterController::class, 'register']);
 Route::post('/auth/login', [LoginController::class, 'login']);
 Route::post('/auth/forgot-password', [PasswordResetController::class, 'sendLink'])->middleware('throttle:5,1,forgot-password');
 Route::post('/auth/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:10,1,reset-password');
+// The signature is checked in the controller so an expired link lands on a friendly page.
 Route::get('/auth/verify-email/{id}/{hash}', [EmailVerificationController::class, 'verify'])
-    ->middleware('signed')
+    ->middleware('throttle:20,1,verify-email')
     ->name('verification.verify');
 
 Route::middleware('auth:sanctum')->group(function () {
@@ -81,6 +82,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/auth/me', [LoginController::class, 'me']);
     Route::post('/auth/mfa/verify', [MfaController::class, 'verify']);
     Route::post('/auth/mfa/resend', [MfaController::class, 'resend']);
+    Route::post('/auth/verify-email/resend', [EmailVerificationController::class, 'resend'])->middleware(['mfa', 'throttle:3,10,verify-email-resend']);
 
     // My account (every role can change the password; profile/email/delete are buyer + seller only,
     // checked in the controller).

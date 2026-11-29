@@ -11,7 +11,8 @@ export default function AuthTransition({ open, title, subtitle, done = false }) 
   return createPortal(
     <div role="status" aria-live="polite" className="fixed inset-0 z-[95] flex animate-rdg-fade-up flex-col items-center justify-center bg-slate-900 px-6 text-center text-white">
       <Logo onDark className="h-28 sm:h-32" />
-      <div className="relative mt-10 flex h-12 w-64 items-center justify-center overflow-hidden" aria-hidden>
+      {/* Taller than the check (and not clipped when done) so its ring and pop animation are never cut off. */}
+      <div className={`relative mt-8 flex h-16 w-64 items-center justify-center ${done ? '' : 'overflow-hidden'}`} aria-hidden>
         {done ? (
           // The finished state replaces the road: one check mark, centred in the same box by flexbox
           // (no translate tricks, which the pop animation's transform would override).

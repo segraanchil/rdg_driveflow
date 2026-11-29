@@ -74,8 +74,9 @@ export default function Home() {
       {/* Hero: search on the left, a car you can actually spin on the right */}
       <section className="relative overflow-hidden bg-slate-900 text-white">
         <div className="absolute inset-0 opacity-[.06] [background-image:repeating-linear-gradient(135deg,#fff_0_1px,transparent_1px_16px)]" />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-6 px-4 py-8 sm:gap-10 sm:py-12 lg:grid-cols-[1fr_1.1fr] lg:py-16">
-          <div className="animate-rdg-fade-up">
+        {/* minmax(0,…) and min-w-0: without them the car's one-line title widens the column past a phone screen */}
+        <div className="relative mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-6 px-4 py-8 sm:gap-10 sm:py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:py-16">
+          <div className="min-w-0 animate-rdg-fade-up">
             <span className="rdg-chip bg-white/10 text-slate-200"><Sparkles size={12} /> Quezon City&apos;s trusted secondhand dealer</span>
             <h1 className="no-bar mt-4 block font-display text-[2.6rem] font-bold uppercase italic leading-[.95] tracking-wide text-white sm:text-5xl md:text-7xl">
               Drive home your next car with <span className="underline decoration-white/40 decoration-4 underline-offset-8">confidence</span>.
@@ -99,7 +100,7 @@ export default function Home() {
             )}
           </div>
 
-          <div className="animate-rdg-fade-up">
+          <div className="min-w-0 animate-rdg-fade-up">
             <div className="rounded-2xl border border-white/10 bg-white/5 p-2 shadow-lift backdrop-blur sm:rounded-3xl sm:p-3">
               {hero === undefined ? (
                 <div className="rdg-skeleton aspect-[16/10] rounded-xl bg-white/10" />

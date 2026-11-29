@@ -15,10 +15,10 @@ export default function EmailVerified() {
         <p className="text-sm text-slate-500">
           {success
             ? 'Your email address is confirmed. You can continue using your account.'
-            : "This verification link didn't work. It may have expired — you can still use your account as normal."}
+            : 'This verification link didn’t work. Links work for 1 hour. You can still use your account as normal, and send yourself a new link from your account.'}
         </p>
-        <Link to="/login" className="rdg-btn w-full py-3">
-          Go to login
+        <Link to={success ? '/login' : '/account'} className="rdg-btn w-full py-3">
+          {success ? 'Go to login' : 'Send a new link'}
         </Link>
       </div>
     </AuthShell>

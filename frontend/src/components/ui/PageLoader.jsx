@@ -1,3 +1,12 @@
+import { useEffect } from 'react'
+import { trackRequest } from '../../lib/loading'
+
+/** Shown while a page's code downloads: the skeleton plus the top progress bar. */
+export function RouteLoading() {
+  useEffect(() => trackRequest('read'), [])
+  return <div className="mx-auto max-w-6xl p-6"><PageLoader /></div>
+}
+
 /** Placeholder shown while a page loads its data: skeleton cards instead of a blank screen. */
 export default function PageLoader({ rows = 3, label = 'Loading…' }) {
   return (

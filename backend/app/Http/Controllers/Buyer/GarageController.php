@@ -30,7 +30,8 @@ class GarageController extends Controller
             'past_reservations' => $reservations->whereNotIn('status', [Reservation::STATUS_PENDING, Reservation::STATUS_VERIFIED])->values(),
             // Cars whose Deed of Sale will name someone else, keyed by vehicle id.
             'intended_owners' => IntendedOwner::where('buyer_id', $user->id)->get()->keyBy('vehicle_id'),
-            'loan_history' => $user->financingApplications()->with(['vehicle', 'documents:id,application_id,doc_type,verified'])->latest()->get(),
+            'loan_history' => $user->financingApplications()->with(['vehicle.media', 'documents:id,application_id,doc_type,verified'])->latest()->get()
+                ->each(fn ($l) => $coverOnly($l->vehicle)),
         ]);
     }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Mail, BadgeCheck, CalendarDays, AlertCircle, Heart, ClipboardCheck, CalendarClock, Landmark, Receipt, ShieldCheck, Download, Clock, CarFront, ArrowRight,
+  Mail, CalendarDays, Heart, ClipboardCheck, CalendarClock, Landmark, Receipt, ShieldCheck, Download, Clock, CarFront, ArrowRight,
 } from 'lucide-react'
 import apiClient, { backendUrl } from '../../api/client'
 import PageLoader from '../../components/ui/PageLoader'
@@ -10,6 +10,7 @@ import { useAuth } from '../../context/AuthContext'
 import { docLabel, formatDate, formatDateTime, initials, peso, timeLeft, vehicleName } from '../../lib/format'
 import { DeedOwnerCard } from '../../components/vehicles/DeedOwner'
 import { toast } from '../../lib/toast'
+import VerifyEmail from '../../components/ui/VerifyEmail'
 
 /** "My Garage": saved cars, reservations, test drives, financing, purchases & documents, warranty claims. */
 export default function MyGarage() {
@@ -55,13 +56,15 @@ export default function MyGarage() {
           <h1 className="no-bar block text-xl">{user?.name}</h1>
           <p className="flex items-center gap-1.5 truncate text-sm text-slate-500"><Mail size={14} /> {user?.email}</p>
         </div>
-        <div className="flex flex-wrap gap-2 text-xs">
-          {user?.email_verified_at
-            ? <span className="rdg-chip bg-emerald-50 text-emerald-700"><BadgeCheck size={13} /> Email verified</span>
-            : <span className="rdg-chip bg-amber-50 text-amber-700"><AlertCircle size={13} /> Email not verified yet</span>}
+        {/* Full width on phones so the name and email above keep their room */}
+        <div className="flex basis-full flex-wrap gap-2 text-xs sm:basis-auto">
+          {user?.email_verified_at && <VerifyEmail compact />}
           {user?.created_at && <span className="rdg-chip bg-slate-100 text-slate-600"><CalendarDays size={13} /> Member since {formatDate(user.created_at, { day: undefined })}</span>}
         </div>
       </section>
+
+      {/* Not verified yet: a clear banner with the button to send the link */}
+      {user && !user.email_verified_at && <VerifyEmail />}
 
       <Tabs value={tab} onChange={setTab} tabs={[
         { key: 'activity', label: 'Activity', count: garage.active_reservations.length + upcomingDrives.length },

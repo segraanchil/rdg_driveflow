@@ -3,14 +3,11 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Mail\VerifyEmailMail;
 use App\Models\User;
 use App\Support\PasswordRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
 
 /**
@@ -37,12 +34,7 @@ class RegisterController extends Controller
             'role' => $data['role'],
         ]);
 
-        $verificationUrl = URL::temporarySignedRoute(
-            'verification.verify',
-            now()->addHour(),
-            ['id' => $user->id, 'hash' => sha1($user->email)]
-        );
-        Mail::to($user)->send(new VerifyEmailMail($user, $verificationUrl));
+        EmailVerificationController::sendLink($user);
 
         Auth::login($user);
         $request->session()->regenerate();

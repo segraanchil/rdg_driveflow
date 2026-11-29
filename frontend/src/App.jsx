@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import BuyerLayout from './components/layout/BuyerLayout'
 import AdminLayout from './components/layout/AdminLayout'
 import ProtectedRoute from './routes/ProtectedRoute'
-import PageLoader from './components/ui/PageLoader'
+import { RouteLoading } from './components/ui/PageLoader'
 
 const Home = lazy(() => import('./pages/buyer/Home'))
 const Inventory = lazy(() => import('./pages/buyer/Inventory'))
@@ -49,7 +49,7 @@ const StaffManagement = lazy(() => import('./pages/ceo/StaffManagement'))
 
 export default function App() {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-6xl p-6"><PageLoader /></div>}>
+    <Suspense fallback={<RouteLoading />}>
     <Routes>
       {/* Buyer/seller — browsing is public; account-gated pages require login + MFA */}
       <Route element={<BuyerLayout />}>

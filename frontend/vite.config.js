@@ -28,7 +28,9 @@ export default defineConfig({
       workbox: {
         // Never cache API calls in the service worker — reservations,
         // inventory, and auth state must always hit the network.
-        navigateFallbackDenylist: [/^\/api/],
+        // On a live server the API, files and the site share one domain, so links
+        // to /storage (photos, PDFs) and /sanctum must reach the server too.
+        navigateFallbackDenylist: [/^\/api/, /^\/storage/, /^\/sanctum/],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*\/api\//,
