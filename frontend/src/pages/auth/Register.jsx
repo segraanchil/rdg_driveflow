@@ -96,7 +96,7 @@ export default function Register() {
           Already have an account? <Link to="/login" className="font-semibold text-slate-900 hover:underline">Log in</Link>
         </p>
       </form>
-      <AuthTransition open={busy} steps={['Your details', 'Account', 'Garage ready']} step={1} title="Creating your account"subtitle="Setting up your garage…" />
+      <AuthTransition open={busy} step={1} title="Creating your account" subtitle="Setting up your garage…" />
     </AuthShell>
   )
 }
