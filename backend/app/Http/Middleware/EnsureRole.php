@@ -27,6 +27,12 @@ class EnsureRole
                 : 'Please log in first.');
         }
 
+        // A deactivated staff account (e.g. the previous CEO after a handover) loses access at once,
+        // not only at its next login.
+        if (! $user->is_active) {
+            abort(403, 'This account has been deactivated. Please contact the CEO.');
+        }
+
         return $next($request);
     }
 }

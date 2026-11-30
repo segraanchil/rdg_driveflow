@@ -9,16 +9,21 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
 /**
- * Story 28 — CEO manages Administrative Staff accounts (add / edit /
- * deactivate). Scoped to role=admin only: buyer/seller accounts are
- * self-service, and CEO accounts aren't managed through this screen.
+ * Story 28 — CEO manages staff accounts (add / edit / deactivate).
+ * Covers Administrative Staff and CEO accounts: a CEO can add another CEO (e.g. a guest CEO for
+ * testing, or the next owner), and hand over by adding the new CEO and deactivating the old one.
+ * Buyer/seller accounts are self-service and never appear here. A CEO can't deactivate their own
+ * account, so there is always at least one active CEO.
  */
 class StaffController extends Controller
 {
+    private const ROLES = [User::ROLE_ADMIN, User::ROLE_CEO];
+
     public function index(Request $request)
     {
         return response()->json(
-            User::where('role', User::ROLE_ADMIN)->orderBy('name')->get(['id', 'name', 'email', 'is_active', 'created_at'])
+            User::whereIn('role', self::ROLES)->orderByRaw("role = 'ceo' desc")->orderBy('name')
+                ->get(['id', 'name', 'email', 'role', 'is_active', 'created_at'])
         );
     }
 
@@ -28,23 +33,24 @@ class StaffController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'unique:users,email'],
             'password' => ['required', 'string', 'max:72', \Illuminate\Validation\Rules\Password::min(8)->mixedCase()->numbers()],
+            'role' => ['sometimes', Rule::in(self::ROLES)],
         ]);
 
-        $admin = User::create([
+        $account = User::create([
             'name' => $data['name'],
             'email' => $data['email'],
             'password_hash' => Hash::make($data['password']),
-            'role' => User::ROLE_ADMIN,
+            'role' => $data['role'] ?? User::ROLE_ADMIN,
             'is_active' => true,
             'email_verified_at' => now(),
         ]);
 
-        return response()->json($admin, 201);
+        return response()->json($account, 201);
     }
 
     public function update(Request $request, User $staff)
     {
-        abort_unless($staff->role === User::ROLE_ADMIN, 404);
+        abort_unless(in_array($staff->role, self::ROLES, true), 404);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -56,10 +62,12 @@ class StaffController extends Controller
         return response()->json($staff);
     }
 
-    public function deactivate(User $staff)
+    public function deactivate(Request $request, User $staff)
     {
-        abort_unless($staff->role === User::ROLE_ADMIN, 404);
+        abort_unless(in_array($staff->role, self::ROLES, true), 404);
+        abort_if($staff->id === $request->user()->id, 422, 'You can’t deactivate your own account. Ask another CEO to do it after the handover.');
 
+        // Their open session is cut off too: role routes refuse deactivated accounts (EnsureRole).
         $staff->update(['is_active' => false]);
 
         return response()->json($staff);
@@ -67,7 +75,7 @@ class StaffController extends Controller
 
     public function activate(User $staff)
     {
-        abort_unless($staff->role === User::ROLE_ADMIN, 404);
+        abort_unless(in_array($staff->role, self::ROLES, true), 404);
 
         $staff->update(['is_active' => true]);
 

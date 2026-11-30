@@ -117,7 +117,7 @@ export default function Mfa() {
           {wait > 0 ? <span className="text-slate-400">resend in {wait}s</span> : <button type="button" onClick={resend} className="font-semibold text-slate-900 hover:underline">send a new code</button>}
         </p>
       </form>
-      <AuthTransition open={Boolean(phase)} done={phase === 'welcome'}
+      <AuthTransition open={Boolean(phase)} done={phase === 'welcome'} step={1}
         title={phase === 'welcome' ? `Welcome back${user?.name ? `, ${user.name.split(' ')[0]}` : ''}` : 'Verifying your code'}
         subtitle={phase === 'welcome' ? 'Taking you to your dashboard…' : 'One moment…'} />
     </AuthShell>

@@ -54,7 +54,7 @@ const CEO_SECTIONS = [
     label: 'Settings',
     links: [
       { to: '/ceo/settings', label: 'Business Settings', icon: Settings },
-      { to: '/ceo/staff', label: 'Manage Admins', icon: UserCog },
+      { to: '/ceo/staff', label: 'Manage Accounts', icon: UserCog },
     ],
   },
 ]

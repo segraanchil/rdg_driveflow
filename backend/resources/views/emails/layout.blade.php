@@ -13,6 +13,13 @@
     } catch (\Throwable $e) {
         $address = $hours = $phone = $contactEmail = null;
     }
+    // The logo travels inside the email (an inline attachment) so it shows even when the mail app
+    // blocks pictures from the web. It is white on the header's dark colour, baked into the picture,
+    // so it stays visible in dark mode too. Falls back to the website copy when previewed outside a mail.
+    $logo = $site.'/brand/logo-white.png';
+    if (isset($message) && is_object($message) && method_exists($message, 'embed')) {
+        try { $logo = $message->embed(resource_path('email/logo.png')); } catch (\Throwable $e) {}
+    }
 @endphp
 <!doctype html>
 <html lang="en">
@@ -32,11 +39,16 @@
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px; font-family:'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#18181b;">
                     {{-- Header --}}
                     <tr>
-                        <td align="center" style="background:#141414; border-radius:16px 16px 0 0; padding:22px 24px 18px;">
+                        <td align="center" bgcolor="#141414" style="background:#141414; border-radius:16px 16px 0 0; padding:26px 24px 20px;">
                             <a href="{{ $site }}" style="text-decoration:none;">
-                                <img src="{{ $site }}/brand/logo-white.png" width="132" height="81" alt="RDG Car Deals &amp; Services" style="display:block; border:0; width:132px; height:auto; color:#ffffff; font-size:18px; font-weight:bold;">
+                                <img src="{{ $logo }}" width="180" height="111" alt="RDG Car Deals &amp; Services" style="display:block; margin:0 auto; border:0; width:180px; height:auto; color:#ffffff; font-size:20px; font-weight:bold;">
                             </a>
+                            <p style="margin:12px 0 0; font-size:11px; font-weight:bold; letter-spacing:4px; text-transform:uppercase; color:#a1a1aa;">DriveFlow</p>
                         </td>
+                    </tr>
+                    {{-- Accent line under the header (the brand is monochrome: black ink on off-white) --}}
+                    <tr>
+                        <td style="height:4px; line-height:4px; font-size:0; background:#3f3f3f;">&nbsp;</td>
                     </tr>
 
                     {{-- Body --}}
