@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  Plus, Pencil, Trash2, ExternalLink, CarFront, Rotate3d, Image as ImageIcon, Armchair, ChevronLeft, ChevronRight, Upload, Info, X, Check, Eye, Camera,
+  Plus, Pencil, Trash2, ExternalLink, CarFront, Rotate3d, Image as ImageIcon, Armchair, ChevronLeft, ChevronRight, Upload, Info, X, Check, Eye, Camera, Film, Lock, CalendarX,
 } from 'lucide-react'
 import apiClient, { backendUrl } from '../../api/client'
 import { Modal, useConfirm } from '../../components/ui/Modal'
@@ -11,15 +11,25 @@ import { toast } from '../../lib/toast'
 import Select from '../../components/ui/Select'
 import PesoInput, { KmInput } from '../../components/ui/PesoInput'
 import VehicleTags, { MAX_TAGS, MAX_TAG_LENGTH, TAG_PRESETS } from '../../components/vehicles/VehicleTags'
+import DateSelect from '../../components/ui/DateSelect'
+import { DocumentsPanel, ExpensesPanel, HistoryPanel } from '../../components/admin/VehicleRecords'
 
 const BLANK = {
   make: '', model: '', year: '', mileage: '', transmission: '', fuel_type: '', body_type: '', color: '',
   acquisition_cost: '', repair_fees: '', margin_percent: 12, status: 'available',
-  plate_number: '', engine_number: '', chassis_number: '', description: '', engine: '', seats: '', drivetrain: '', features: '', tags: [],
+  plate_number: '', engine_number: '', chassis_number: '', registration_expiry: '', description: '', engine: '', seats: '', drivetrain: '', features: '', tags: [],
 }
 const TRANSMISSIONS = ['Automatic', 'Manual', 'CVT']
 const FUELS = ['Gasoline', 'Diesel', 'Hybrid', 'Electric']
 const BODIES = ['Sedan', 'Hatchback', 'SUV', 'MPV', 'Pickup', 'Van', 'Crossover', 'Coupe']
+const THIS_YEAR = new Date().getFullYear()
+
+/** 'expired' | 'soon' (within 30 days) | null, for cars still in stock. */
+function registrationState(v) {
+  if (!v.registration_expiry || v.status === 'sold') return null
+  const days = (new Date(v.registration_expiry) - new Date()) / 86400000
+  return days < 0 ? 'expired' : days <= 30 ? 'soon' : null
+}
 
 /** Inventory management: automated 10–18% margin pricing, specs, LTO details, photos and 360° frames. */
 export default function Inventory() {
@@ -99,7 +109,7 @@ export default function Inventory() {
         title="Inventory"
         actions={
           <>
-            <SearchInput value={q} onChange={setQ} placeholder="Search make, model, plate…" />
+            <SearchInput value={q} onChange={setQ} placeholder="Search make, model, plate, stock no.…" />
             <button onClick={() => setEditing('new')} className="rdg-btn"><Plus size={16} /> Add vehicle</button>
           </>
         }
@@ -119,7 +129,8 @@ export default function Inventory() {
           <tbody>
             {vehicles.map((v) => {
               const cost = Number(v.acquisition_cost) + Number(v.repair_fees)
-              const cover = v.media?.find((m) => m.type === 'photo') ?? v.media?.[0]
+              const cover = v.media?.find((m) => m.type === 'photo') ?? v.media?.find((m) => m.type !== 'video')
+              const reg = registrationState(v)
               return (
                 <tr key={v.id}>
                   <td>
@@ -130,7 +141,8 @@ export default function Inventory() {
                       </div>
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-900">{v.year} {v.make} {v.model}</p>
-                        <p className="text-xs text-slate-500">{[km(v.mileage), v.transmission, v.plate_number?.toUpperCase()].filter(Boolean).join(' · ')}</p>
+                        <p className="text-xs text-slate-500">{[v.stock_number, km(v.mileage), v.transmission, v.plate_number?.toUpperCase()].filter(Boolean).join(' · ')}</p>
+                        {reg && <p className={`mt-0.5 flex items-center gap-1 text-[11px] font-bold ${reg === 'expired' ? 'text-red-600' : 'text-amber-600'}`}><CalendarX size={12} /> Registration {reg === 'expired' ? 'expired' : 'expires'} {formatDate(v.registration_expiry)}</p>}
                         <VehicleTags tags={v.tags} limit={3} className="mt-1" />
                       </div>
                     </div>
@@ -168,6 +180,7 @@ export default function Inventory() {
           vehicle={editing === 'new' ? null : editing}
           globalMargin={globalMargin}
           onClose={closeForm}
+          onRecordsChanged={load}
           onSaved={(saved, keepOpen) => {
             load()
             if (keepOpen) setEditing(saved)
@@ -226,7 +239,7 @@ function IconBtn({ label, danger, as: As = 'button', children, ...rest }) {
   )
 }
 
-function VehicleForm({ vehicle, globalMargin, onClose, onSaved }) {
+function VehicleForm({ vehicle, globalMargin, onClose, onSaved, onRecordsChanged }) {
   const [form, setForm] = useState(() =>
     vehicle
       ? { ...Object.fromEntries(Object.keys(BLANK).map((k) => [k, vehicle[k] ?? BLANK[k]])), margin_percent: Number(vehicle.margin_percent) }
@@ -238,6 +251,18 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved }) {
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const locked = vehicle && ['reserved', 'sold'].includes(vehicle.status)
+  const [records, setRecords] = useState(null) // expenses, documents, history (existing cars)
+  const costLocked = Boolean(records?.cost_locked)
+
+  useEffect(() => {
+    if (vehicle) apiClient.get(`/admin/inventory/${vehicle.id}/records`, { silent: true }).then(({ data }) => setRecords(data)).catch(() => {})
+  }, [vehicle])
+
+  function recordsChanged(data) {
+    setRecords(data)
+    setForm((f) => ({ ...f, repair_fees: Number(data.repair_fees), registration_expiry: data.registration_expiry ?? f.registration_expiry }))
+    onRecordsChanged?.()
+  }
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const cost = (Number(form.acquisition_cost) || 0) + (Number(form.repair_fees) || 0)
@@ -252,17 +277,18 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved }) {
     const body = new FormData()
     Object.entries(form).forEach(([k, v]) => {
       if ((locked && k === 'status') || k === 'tags') return
+      if (vehicle && k === 'repair_fees') return // existing cars: the total of their expenses
       body.append(k, v ?? '')
     })
     if (form.tags.length) form.tags.forEach((t) => body.append('tags[]', t))
     else body.append('tags', '') // clears them
-    body.append('media_type', mediaType === 'photo' ? 'photo' : mediaType === 'interior' ? 'interior_360' : '360_frame')
+    body.append('media_type', { photo: 'photo', interior: 'interior_360', video: 'video' }[mediaType] ?? '360_frame')
     files.forEach((f) => body.append('photos[]', f))
     if (vehicle) body.append('_method', 'PATCH')
     try {
       const { data } = await apiClient.post(vehicle ? `/admin/inventory/${vehicle.id}` : '/admin/inventory', body, {
         headers: { 'Content-Type': 'multipart/form-data' },
-        loadingText: files.length ? `Uploading ${files.length} photo${files.length === 1 ? '' : 's'}…` : 'Saving…',
+        loadingText: files.length ? `Uploading ${files.length} ${mediaType === 'video' ? 'video' : 'photo'}${files.length === 1 ? '' : 's'}…` : 'Saving…',
       })
       toast.success(vehicle ? 'Vehicle updated' : 'Vehicle added to the showroom')
       setFiles([])
@@ -305,14 +331,15 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved }) {
   }
 
   const photos = media.filter((m) => m.type === 'photo').length
-  const frames = media.length - photos
+  const videos = media.filter((m) => m.type === 'video').length
+  const frames = media.length - photos - videos
 
   return (
     <Modal
       open
       size="xl"
       onClose={onClose}
-      title={vehicle ? `Edit ${vehicle.year} ${vehicle.make} ${vehicle.model}` : 'Add a vehicle'}
+      title={vehicle ? `Edit ${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.stock_number ? ` · ${vehicle.stock_number}` : ''}` : 'Add a vehicle'}
       footer={
         <>
           <button type="button" onClick={onClose} className="rdg-btn-ghost">Cancel</button>
@@ -360,18 +387,25 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved }) {
               <Field label="Motor / engine no." error={errors.engine_number}><input value={form.engine_number ?? ''} onChange={set('engine_number')} className="w-full uppercase" /></Field>
               <Field label="Serial / chassis no." error={errors.chassis_number}><input value={form.chassis_number ?? ''} onChange={set('chassis_number')} className="w-full uppercase" /></Field>
             </div>
+            <div className="mt-3 sm:max-w-sm">
+              <DateSelect value={form.registration_expiry ?? ''} onChange={(v) => setForm((f) => ({ ...f, registration_expiry: v }))} minYear={THIS_YEAR - 3} maxYear={THIS_YEAR + 5} newestFirst={false} label="Registration valid until" />
+              <p className="mt-1 text-[11px] text-slate-500">Staff get a reminder 30 days before it expires.</p>
+              {errors.registration_expiry && <p className="text-xs font-semibold text-red-600">{errors.registration_expiry}</p>}
+            </div>
           </Section>
 
-          <Section title={`Photos & 360° frames (${photos} photo${photos === 1 ? '' : 's'}, ${frames} frame${frames === 1 ? '' : 's'})`}>
+          <Section title={`Photos, 360° & videos (${photos} photo${photos === 1 ? '' : 's'}, ${frames} frame${frames === 1 ? '' : 's'}, ${videos} video${videos === 1 ? '' : 's'})`}>
             {media.length > 0 && (
               <div className="mb-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
                 {media.map((m, i) => (
                   <div key={m.id} className="group relative overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200">
-                    <img src={backendUrl(`/storage/${m.file_path}`)} alt="" className="aspect-[4/3] w-full object-cover" loading="lazy" />
-                    <button type="button" onClick={() => toggleType(i)} title="Click to change: photo → exterior 360° → interior 360°"
+                    {m.type === 'video'
+                      ? <video src={backendUrl(`/storage/${m.file_path}`)} muted preload="metadata" className="aspect-[4/3] w-full bg-black object-cover" />
+                      : <img src={backendUrl(`/storage/${m.file_path}`)} alt="" className="aspect-[4/3] w-full object-cover" loading="lazy" />}
+                    {m.type === 'video' ? <span className="absolute left-1 top-1 flex items-center gap-1 rounded bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-bold text-white"><Film size={11} /> Video</span> : <button type="button" onClick={() => toggleType(i)} title="Click to change: photo → exterior 360° → interior 360°"
                       className={`absolute left-1 top-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${m.type === 'photo' ? 'bg-white/90 text-slate-700' : 'bg-slate-900/80 text-white'}`}>
                       {m.type === 'photo' ? 'Photo' : m.type === 'interior_360' ? 'Interior pano' : m.type === 'interior_frame' ? `Interior #${media.slice(0, i + 1).filter((x) => x.type === 'interior_frame').length}` : `360° #${media.slice(0, i + 1).filter((x) => x.type === '360_frame').length}`}{m.is_sample ? ' · sample' : ''}
-                    </button>
+                    </button>}
                     <div className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/60 p-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
                       <span className="flex gap-0.5">
                         <MiniBtn label="Move earlier" onClick={() => move(i, -1)}><ChevronLeft size={14} /></MiniBtn>
@@ -393,8 +427,8 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved }) {
             <div className="rounded-xl border-2 border-dashed border-slate-200 p-4">
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-slate-700">Upload as</span>
-                {[['photo', 'Photos', ImageIcon], ['360', 'Exterior 360° frames', Rotate3d], ['interior', 'Interior 360° panorama', Armchair]].map(([key, label, Icon]) => (
-                  <button key={key} type="button" onClick={() => setMediaType(key)}
+                {[['photo', 'Photos', ImageIcon], ['360', 'Exterior 360° frames', Rotate3d], ['interior', 'Interior 360° panorama', Armchair], ['video', 'Videos', Film]].map(([key, label, Icon]) => (
+                  <button key={key} type="button" onClick={() => { setMediaType(key); setFiles([]) }}
                     className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${mediaType === key ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}`}>
                     <Icon size={14} /> {label}
                   </button>
@@ -402,15 +436,15 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved }) {
               </div>
               <label className="relative flex cursor-pointer flex-col items-center gap-1 rounded-lg bg-slate-50 py-5 text-center text-sm text-slate-500 hover:bg-emerald-50">
                 <Upload size={20} className="text-emerald-600" />
-                <span className="font-semibold text-slate-700">Choose images</span>
-                <span className="text-xs">JPG/PNG, up to 10 MB each. Large photos are resized automatically.</span>
-                <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => setFiles((f) => [...f, ...Array.from(e.target.files)])} />
+                <span className="font-semibold text-slate-700">{mediaType === 'video' ? 'Choose videos' : 'Choose images'}</span>
+                <span className="text-xs">{mediaType === 'video' ? 'MP4, WebM or MOV, up to 50 MB each (about 1 minute from a phone).' : 'JPG/PNG, up to 10 MB each. Large photos are resized automatically.'}</span>
+                <input type="file" accept={mediaType === 'video' ? 'video/mp4,video/webm,video/quicktime' : 'image/*'} multiple className="sr-only" onChange={(e) => setFiles((f) => [...f, ...Array.from(e.target.files)])} />
               </label>
               {previews.length > 0 && (
                 <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6">
                   {previews.map((p, i) => (
                     <div key={p.url} className="relative">
-                      <img src={p.url} alt={p.name} className="aspect-square w-full rounded-md object-cover" />
+                      {mediaType === 'video' ? <video src={p.url} muted className="aspect-square w-full rounded-md bg-black object-cover" /> : <img src={p.url} alt={p.name} className="aspect-square w-full rounded-md object-cover" />}
                       <button type="button" aria-label="Remove" onClick={() => setFiles((f) => f.filter((_, j) => j !== i))} className="absolute right-0.5 top-0.5 rounded-full bg-black/60 p-0.5 text-white"><X size={12} /></button>
                     </div>
                   ))}
@@ -436,18 +470,25 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved }) {
         <div className="space-y-6">
           <Section title="Pricing">
             <div className="space-y-3">
-              <Field label="Acquisition cost" error={errors.acquisition_cost}><PesoInput required value={form.acquisition_cost} onChange={(v) => setForm((f) => ({ ...f, acquisition_cost: v }))} placeholder="400,000" /></Field>
-              <Field label="Repair & reconditioning" error={errors.repair_fees}><PesoInput value={form.repair_fees} onChange={(v) => setForm((f) => ({ ...f, repair_fees: v }))} placeholder="0" /></Field>
+              <Field label={<>Acquisition cost {costLocked && <Lock size={12} className="inline" />}</>} error={errors.acquisition_cost}>
+                {costLocked ? <p className="rounded-lg bg-slate-100 px-3 py-2 font-semibold tabular-nums text-slate-700">{peso(form.acquisition_cost)}</p>
+                  : <PesoInput required value={form.acquisition_cost} onChange={(v) => setForm((f) => ({ ...f, acquisition_cost: v }))} placeholder="400,000" />}
+              </Field>
+              {vehicle ? (
+                records ? <ExpensesPanel vehicleId={vehicle.id} records={records} onChange={recordsChanged} /> : <p className="text-xs text-slate-400">Loading expenses…</p>
+              ) : (
+                <Field label="Repair & reconditioning" hint="Saved as the car’s first expense. Add more after saving." error={errors.repair_fees}><PesoInput value={form.repair_fees} onChange={(v) => setForm((f) => ({ ...f, repair_fees: v }))} placeholder="0" /></Field>
+              )}
               <div>
                 <div className="flex items-end justify-between">
                   <span className="rdg-label">Margin</span>
                   <span className="text-lg font-extrabold text-emerald-600">{form.margin_percent}%</span>
                 </div>
-                <input type="range" min={10} max={18} step={0.5} value={form.margin_percent} onChange={(e) => setForm((f) => ({ ...f, margin_percent: Number(e.target.value) }))} className="w-full" />
+                <input type="range" min={10} max={18} step={0.5} value={form.margin_percent} disabled={costLocked} onChange={(e) => setForm((f) => ({ ...f, margin_percent: Number(e.target.value) }))} className="w-full" />
                 <div className="flex justify-between text-[11px] text-slate-400"><span>10%</span><span>Company default {globalMargin}%</span><span>18%</span></div>
               </div>
               <dl className="space-y-1.5 rounded-xl bg-slate-50 p-4 text-sm">
-                <div className="flex justify-between"><dt className="text-slate-500">Total cost</dt><dd className="tabular-nums">{peso(cost)}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">Total cost (car + expenses)</dt><dd className="tabular-nums">{peso(cost)}</dd></div>
                 <div className="flex justify-between"><dt className="text-slate-500">Margin ({form.margin_percent}%)</dt><dd className="tabular-nums text-emerald-700">+ {peso(price - cost)}</dd></div>
                 <div className="flex justify-between border-t border-slate-200 pt-1.5 text-base font-extrabold text-slate-900"><dt>Selling price</dt><dd className="tabular-nums">{peso(price)}</dd></div>
               </dl>
@@ -471,6 +512,17 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved }) {
               </div>
             )}
           </Section>
+
+          {vehicle && records && (
+            <>
+              <Section title={`Documents (${records.documents.length})`}>
+                <DocumentsPanel vehicleId={vehicle.id} records={records} onChange={recordsChanged} />
+              </Section>
+              <Section title="History">
+                <HistoryPanel records={records} />
+              </Section>
+            </>
+          )}
         </div>
       </form>
     </Modal>

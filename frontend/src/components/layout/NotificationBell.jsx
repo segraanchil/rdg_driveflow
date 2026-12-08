@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { Bell, ClipboardCheck, Landmark, ShieldCheck, CalendarClock, Users, MessageCircle, CheckCheck, Info, IdCard } from 'lucide-react'
 import apiClient from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
-import { listen } from '../../lib/live'
 
 const ICONS = {
   reservation: [ClipboardCheck, 'bg-amber-100 text-amber-600'],
@@ -57,12 +56,11 @@ export default function NotificationBell({ tone = 'dark', endpoint = '/shared/no
 
   useEffect(() => {
     load()
-    // Staff bells hear new alerts instantly through Firebase (alerts/{role}); the timer is the fallback.
-    const offs = endpoint.startsWith('/shared') && user ? [listen(`alerts/${user.role}`, load), listen('alerts/both', load)] : []
-    const id = setInterval(load, 45000)
+    // Staff bells check every 20 s (new reservations, chats); customers every 45 s. Also on returning to the tab.
+    const id = setInterval(() => { if (!document.hidden) load() }, endpoint.startsWith('/shared') ? 20000 : 45000)
     document.addEventListener('visibilitychange', load)
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', load); offs.forEach((off) => off?.()) }
-  }, [load, endpoint, user])
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', load) }
+  }, [load, endpoint])
 
   useEffect(() => {
     const close = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false) }

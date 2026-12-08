@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RecordsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Vehicle extends Model
 {
-    use HasFactory;
+    use RecordsActivity, HasFactory;
 
     public const STATUS_AVAILABLE = 'available';
 
@@ -26,6 +27,7 @@ class Vehicle extends Model
     public const MIN_FRAMES_TO_PUBLISH = 8;
 
     protected $fillable = [
+        'stock_number',
         'acquisition_lead_id',
         'inspected_at',
         'inspected_by',
@@ -46,6 +48,7 @@ class Vehicle extends Model
         'plate_number',
         'engine_number',
         'chassis_number',
+        'registration_expiry',
         'acquisition_cost',
         'repair_fees',
         'margin_percent',
@@ -55,7 +58,7 @@ class Vehicle extends Model
     ];
 
     /** Cost/margin and LTO registration details are staff-only; admin endpoints call makeVisible(STAFF_FIELDS). */
-    public const STAFF_FIELDS = ['acquisition_cost', 'repair_fees', 'margin_percent', 'plate_number', 'engine_number', 'chassis_number'];
+    public const STAFF_FIELDS = ['acquisition_cost', 'repair_fees', 'margin_percent', 'plate_number', 'engine_number', 'chassis_number', 'registration_expiry'];
 
     protected $hidden = self::STAFF_FIELDS;
 
@@ -66,8 +69,63 @@ class Vehicle extends Model
         'selling_price' => 'decimal:2',
         'last_updated' => 'datetime',
         'inspected_at' => 'datetime',
+        'registration_expiry' => 'date:Y-m-d',
         'tags' => 'array',
     ];
+
+    /** Fields that can't change once a car is sold (its cost and margin are part of the sale's profit). */
+    public const COST_FIELDS = ['acquisition_cost', 'repair_fees', 'margin_percent', 'selling_price'];
+
+    /** Registration reminders start this many days before it expires. */
+    public const REGISTRATION_WARNING_DAYS = 30;
+
+    protected static function booted(): void
+    {
+        // Every car gets the next inventory number: RDG-0001, RDG-0002, …
+        static::created(function (Vehicle $vehicle) {
+            if (! $vehicle->stock_number) {
+                $vehicle->stock_number = sprintf('RDG-%04d', $vehicle->id);
+                $vehicle->saveQuietly();
+            }
+        });
+    }
+
+    /** Selling price = (acquisition cost + expenses) plus the margin. */
+    public static function priceFor(float $acquisitionCost, float $repairFees, float $marginPercent): float
+    {
+        $cost = $acquisitionCost + $repairFees;
+
+        return round($cost + ($cost * $marginPercent / 100), 2);
+    }
+
+    /** After expenses change: repair_fees becomes their total and the selling price follows. */
+    public function syncCosts(): void
+    {
+        $this->repair_fees = (float) $this->expenses()->sum('amount');
+        $this->selling_price = self::priceFor((float) $this->acquisition_cost, (float) $this->repair_fees, (float) $this->margin_percent);
+        $this->last_updated = now();
+        $this->save();
+    }
+
+    public function isCostLocked(): bool
+    {
+        return $this->status === self::STATUS_SOLD || $this->sales()->exists();
+    }
+
+    public function expenses(): HasMany
+    {
+        return $this->hasMany(VehicleExpense::class)->orderBy('incurred_on')->orderBy('id');
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(VehicleDocument::class)->latest();
+    }
+
+    public function activityLabel(): string
+    {
+        return trim("{$this->year} {$this->make} {$this->model}").($this->stock_number ? " ({$this->stock_number})" : '');
+    }
 
     /** Short selling points under the specs, e.g. LADY OWNED, CASA MAINTAINED. */
     public const MAX_TAGS = 6;

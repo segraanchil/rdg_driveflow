@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RecordsActivity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
@@ -13,6 +14,13 @@ use Illuminate\Support\Facades\Schema;
  */
 class Setting extends Model
 {
+    use RecordsActivity;
+
+    public function activityLabel(): string
+    {
+        return 'business setting "'.str_replace('_', ' ', $this->key).'"';
+    }
+
     protected $primaryKey = 'key';
 
     public $incrementing = false;

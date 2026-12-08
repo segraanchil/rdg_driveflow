@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use Illuminate\Validation\Rule;
-use App\Services\Firebase\FirebaseService;
 use App\Support\AdminAlert;
 use App\Support\ChatAssistant;
 use Illuminate\Http\Request;
@@ -14,13 +13,13 @@ use Illuminate\Support\Str;
 
 /**
  * Chat widget backend. The assistant answers every message from the live inventory
- * (ChatAssistant) and the reply is returned directly, so the chat works with or without
- * Firebase. When Firebase is configured, messages are also mirrored to /chats/{session}
- * for the realtime human-agent hand-off. No login required to chat.
+ * (ChatAssistant: keyword rules, no outside AI service) and the reply is returned directly.
+ * Buying signals and escalations become Support Chat conversations stored in MySQL, which
+ * staff answer from the Support inbox. No login required to chat.
  */
 class ChatController extends Controller
 {
-    public function __construct(private FirebaseService $firebase, private ChatAssistant $assistant) {}
+    public function __construct(private ChatAssistant $assistant) {}
 
     public function sendMessage(Request $request)
     {
@@ -36,8 +35,6 @@ class ChatController extends Controller
 
         $reply = $this->assistant->reply($data['text']);
 
-        $this->firebase->pushChatMessage($data['session_id'], ['sender' => 'user', 'text' => $data['text']]);
-        $this->firebase->pushChatMessage($data['session_id'], ['sender' => 'bot', 'text' => $reply['text']]);
 
         $conversation = SupportConversation::where('assistant_session', $data['session_id'])->first();
         $linked = null;
@@ -113,12 +110,6 @@ class ChatController extends Controller
             'name' => ['nullable', 'string', 'max:80'],
             'contact' => ['nullable', 'string', 'max:120'],
             'last_message' => ['nullable', 'string', 'max:500'],
-        ]);
-
-        $this->firebase->pushChatMessage($data['session_id'], [
-            'sender' => 'system',
-            'text' => 'Escalated to a human agent.',
-            'escalated' => true,
         ]);
 
         $who = trim(($data['name'] ?? '').(! empty($data['contact']) ? ' · '.$data['contact'] : ''));

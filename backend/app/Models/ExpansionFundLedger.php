@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RecordsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ExpansionFundLedger extends Model
 {
-    use HasFactory;
+    use RecordsActivity, HasFactory;
 
     protected $table = 'expansion_fund_ledger';
 

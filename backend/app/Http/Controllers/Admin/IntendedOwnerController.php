@@ -38,6 +38,8 @@ class IntendedOwnerController extends Controller
 
     public function license(IntendedOwner $owner, string $side)
     {
+        \App\Support\Activity::log(\App\Models\ActivityLog::VIEWED, "Opened the {$side} of {$owner->full_name}'s driver's license", $owner);
+
         return OwnerRequests::licenseResponse($owner, $side);
     }
 

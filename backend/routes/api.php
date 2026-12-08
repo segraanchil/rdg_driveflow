@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AcquisitionLeadReviewController;
 use App\Http\Controllers\Admin\FinancingReviewController;
 use App\Http\Controllers\Admin\IntendedOwnerController as AdminIntendedOwnerController;
 use App\Http\Controllers\Admin\InventoryController;
+use App\Http\Controllers\Admin\VehicleRecordsController;
 use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\LegalDocumentController;
@@ -31,6 +32,7 @@ use App\Http\Controllers\Buyer\SavedVehicleController;
 use App\Http\Controllers\Buyer\TestDriveController as BuyerTestDriveController;
 use App\Http\Controllers\Buyer\VehicleController;
 use App\Http\Controllers\Buyer\WarrantyClaimController;
+use App\Http\Controllers\Ceo\ActivityLogController;
 use App\Http\Controllers\Ceo\DashboardController;
 use App\Http\Controllers\Ceo\ExpansionFundController;
 use App\Http\Controllers\Ceo\MarginSettingController;
@@ -81,7 +83,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [LoginController::class, 'logout']);
     Route::get('/auth/me', [LoginController::class, 'me']);
     Route::post('/auth/mfa/verify', [MfaController::class, 'verify']);
-    Route::post('/auth/mfa/resend', [MfaController::class, 'resend']);
+    Route::post('/auth/mfa/resend', [MfaController::class, 'resend'])->middleware('throttle:3,5,mfa-resend');
     Route::post('/auth/verify-email/resend', [EmailVerificationController::class, 'resend'])->middleware(['mfa', 'throttle:3,10,verify-email-resend']);
 
     // My account (every role can change the password; profile/email/delete are buyer + seller only,
@@ -165,6 +167,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/inventory/{vehicle}/media/order', [InventoryController::class, 'reorderMedia']);
         Route::post('/inventory/{vehicle}/publish', [InventoryController::class, 'publish']);
         Route::post('/inventory/{vehicle}/capture', [InventoryController::class, 'capture']);
+        // A car's itemized expenses, documents (OR/CR, …) and change history
+        Route::get('/inventory/{vehicle}/records', [VehicleRecordsController::class, 'show']);
+        Route::post('/inventory/{vehicle}/expenses', [VehicleRecordsController::class, 'storeExpense']);
+        Route::patch('/inventory/{vehicle}/expenses/{expense}', [VehicleRecordsController::class, 'updateExpense']);
+        Route::delete('/inventory/{vehicle}/expenses/{expense}', [VehicleRecordsController::class, 'destroyExpense']);
+        Route::post('/inventory/{vehicle}/documents', [VehicleRecordsController::class, 'storeDocument']);
+        Route::get('/inventory/{vehicle}/documents/{document}', [VehicleRecordsController::class, 'document']);
+        Route::delete('/inventory/{vehicle}/documents/{document}', [VehicleRecordsController::class, 'destroyDocument']);
 
         Route::get('/overview', [OverviewController::class, 'index']);
 
@@ -213,6 +223,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/settings', [SettingController::class, 'update']);
         Route::post('/settings/payment-qr', [SettingController::class, 'uploadQr']);
         Route::delete('/settings/payment-qr', [SettingController::class, 'removeQr']);
+
+        Route::get('/activity', [ActivityLogController::class, 'index']);
 
         Route::get('/staff', [StaffController::class, 'index']);
         Route::post('/staff', [StaffController::class, 'store']);

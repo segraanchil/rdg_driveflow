@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RecordsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LegalDocument extends Model
 {
-    use HasFactory;
+    use RecordsActivity, HasFactory;
 
     public const TYPE_INVOICE = 'invoice';
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Expand, Minimize, Pause, Play, Rotate3d, Hand, CarFront, Armchair, Images, Info, CalendarClock } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Expand, Minimize, Pause, Play, Rotate3d, Hand, CarFront, Armchair, Images, Info, CalendarClock, Film } from 'lucide-react'
 import { backendUrl } from '../../api/client'
 import { formatDateTime } from '../../lib/format'
 
@@ -11,10 +11,13 @@ const url = (m) => backendUrl(`/storage/${m.file_path}`)
  *  - Exterior: drag/swipe (or arrow keys) through the turntable frames, auto-spin, full screen
  *  - Interior: a wide cabin panorama; drag left/right to look around (wraps all the way round)
  *  - Photos: still gallery with thumbnails
+ *  - Videos: short clips uploaded by staff (walk-around, engine start)
  * Shows when the photos were last updated, and labels generated sample media honestly.
  */
 export default function Viewer360({ vehicle, compact = false, autoSpin = false }) {
-  const media = vehicle?.media ?? []
+  const all = vehicle?.media ?? []
+  const videos = all.filter((m) => m.type === 'video')
+  const media = all.filter((m) => m.type !== 'video')
   const frames = media.filter((m) => m.type === '360_frame')
   const interior = media.find((m) => m.type === 'interior_360')
   // Interior taken with the guided capture page: a set of frames, turned like the exterior.
@@ -24,6 +27,7 @@ export default function Viewer360({ vehicle, compact = false, autoSpin = false }
     frames.length > 1 && { key: 'exterior', label: 'Exterior 360°', icon: Rotate3d },
     (interiorFrames.length > 1 || interior) && { key: 'interior', label: 'Interior 360°', icon: Armchair },
     photos.length > 0 && { key: 'photos', label: `Photos (${photos.length})`, icon: Images },
+    videos.length > 0 && { key: 'videos', label: `Videos (${videos.length})`, icon: Film },
   ].filter(Boolean)
   const [mode, setMode] = useState(modes[0]?.key ?? 'photos')
   const [full, setFull] = useState(false)
@@ -35,7 +39,7 @@ export default function Viewer360({ vehicle, compact = false, autoSpin = false }
     return () => document.removeEventListener('fullscreenchange', onChange)
   }, [])
 
-  if (media.length === 0) {
+  if (all.length === 0) {
     return (
       <div className="flex aspect-[16/10] flex-col items-center justify-center gap-2 rounded-xl bg-slate-100 text-slate-400">
         <CarFront size={48} strokeWidth={1.3} />
@@ -68,6 +72,7 @@ export default function Viewer360({ vehicle, compact = false, autoSpin = false }
           ? <Spin frames={interiorFrames} vehicle={vehicle} full={full} hint="Drag to look around" label="Interior 360° view" />
           : <Pano image={interior} full={full} />)}
         {mode === 'photos' && <Gallery photos={current} vehicle={vehicle} full={full} />}
+        {mode === 'videos' && <Videos videos={videos} full={full} />}
 
         {isSample && (
           <span className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-slate-700 shadow-sm backdrop-blur">
@@ -202,6 +207,27 @@ function Pano({ image, full }) {
       )}
       <button type="button" onClick={() => nudge(160)} aria-label="Look left" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 text-slate-800 shadow hover:bg-white"><ChevronLeft size={18} /></button>
       <button type="button" onClick={() => nudge(-160)} aria-label="Look right" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 text-slate-800 shadow hover:bg-white"><ChevronRight size={18} /></button>
+    </div>
+  )
+}
+
+/** Staff-uploaded clips: one player, with a list to switch when there are several. */
+function Videos({ videos, full }) {
+  const [i, setI] = useState(0)
+  const v = videos[Math.min(i, videos.length - 1)]
+  return (
+    <div className={full ? 'w-full' : ''}>
+      <video key={v.id} src={url(v)} controls playsInline preload="metadata" className={`w-full bg-black ${full ? 'max-h-screen' : 'aspect-video'}`} />
+      {videos.length > 1 && (
+        <div className="flex gap-1.5 overflow-x-auto bg-slate-900 p-2">
+          {videos.map((x, n) => (
+            <button key={x.id} type="button" onClick={() => setI(n)}
+              className={`flex shrink-0 items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${n === i ? 'bg-white text-slate-900' : 'bg-white/10 text-white hover:bg-white/20'}`}>
+              <Film size={13} /> Video {n + 1}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

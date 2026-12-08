@@ -11,7 +11,7 @@ const RESEND_WAIT = 30
 
 /** Step 2 of login for every role: the 6-digit code emailed at step 1. */
 export default function Mfa() {
-  const { verifyMfa, user } = useAuth()
+  const { verifyMfa, user, refreshUser } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -40,6 +40,12 @@ export default function Mfa() {
       setTimeout(() => navigate(isStaff ? fallback : location.state?.from?.pathname ?? fallback), 900)
     } catch (err) {
       setPhase(null)
+      // Too many wrong codes: the server cancelled this login, so start again from the password.
+      if (err.response?.data?.restart) {
+        await refreshUser()
+        navigate('/login', { replace: true, state: { email: user?.email, notice: err.response.data.message } })
+        return
+      }
       setDigits(['', '', '', '', '', ''])
       boxes.current[0]?.focus()
       setError(err.response?.data?.message ?? 'That code didn’t work. Check the latest email and try again.')

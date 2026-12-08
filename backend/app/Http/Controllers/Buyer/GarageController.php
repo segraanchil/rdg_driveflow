@@ -18,7 +18,7 @@ class GarageController extends Controller
         $user = $request->user();
         $coverOnly = fn (?Vehicle $v) => $v?->setRelation('media', $v->media->take(1)->values());
 
-        $saved = $user->savedVehicles()->with('media')->get()->each($coverOnly);
+        $saved = $user->savedVehicles()->with(['media' => fn ($q) => $q->where('type', '!=', 'video')])->get()->each($coverOnly);
 
         $reservations = $user->reservations()->with('vehicle.media')->latest()->get()
             ->each(fn (Reservation $r) => $coverOnly($r->vehicle));

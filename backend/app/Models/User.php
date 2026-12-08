@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RecordsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,7 +13,17 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable;
+    use RecordsActivity, HasApiTokens, HasFactory, Notifiable;
+
+    /** Audit trail: password changes are logged without the values; login codes aren't logged. */
+    protected array $activityMasked = ['password_hash'];
+
+    protected array $activityIgnore = ['mfa_secret', 'mfa_code_expires_at'];
+
+    public function activityLabel(): string
+    {
+        return ucfirst((string) $this->role)." account {$this->email}";
+    }
 
     public const ROLE_BUYER = 'buyer';
 

@@ -26,7 +26,7 @@ class VehicleController extends Controller
         [$sortColumn, $sortDirection] = self::SORTS[$request->input('sort')] ?? self::SORTS['newest'];
 
         $vehicles = Vehicle::query()
-            ->with(['media' => fn ($q) => $q->orderByRaw("type = 'photo' desc")->orderBy('sort_order')])
+            ->with(['media' => fn ($q) => $q->where('type', '!=', 'video')->orderByRaw("type = 'photo' desc")->orderBy('sort_order')])
             ->withCount(['media as frames_count' => fn ($q) => $q->where('type', '360_frame')])
             ->where('status', Vehicle::STATUS_AVAILABLE)
             ->when($request->filled('q'), function ($q) use ($request, $like) {
@@ -85,7 +85,7 @@ class VehicleController extends Controller
 
         $price = (float) $vehicle->selling_price;
         $similar = Vehicle::query()
-            ->with(['media' => fn ($q) => $q->orderByRaw("type = 'photo' desc")->orderBy('sort_order')])
+            ->with(['media' => fn ($q) => $q->where('type', '!=', 'video')->orderByRaw("type = 'photo' desc")->orderBy('sort_order')])
             ->where('status', Vehicle::STATUS_AVAILABLE)
             ->whereKeyNot($vehicle->id)
             ->where(fn ($q) => $q->where('make', $vehicle->make)

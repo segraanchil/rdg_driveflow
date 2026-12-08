@@ -42,7 +42,6 @@ Messenger workflow with a single system covering the full sale lifecycle:
 | **Frontend** | React 18 + Vite + Tailwind CSS, installable as a PWA |
 | **Backend** | Laravel 11 (API-only) |
 | **Database** | MySQL |
-| **Real-time** | Firebase Realtime Database (chat + live dashboard notifications only — never core business data) |
 | **Auth** | Laravel Sanctum (SPA cookie sessions) + emailed one-time codes for every role |
 | **PDF generation** | `barryvdh/laravel-dompdf` |
 
@@ -83,15 +82,11 @@ instead of a real inbox — check there during local testing.
 Buyer and Seller accounts aren't seeded; register one from the app's sign-up
 page.
 
-## Firebase (optional)
+## Chat and alerts
 
-The chat widget and live dashboard notifications run on Firebase Realtime
-Database. No project is configured by default — both
-`backend/app/Services/Firebase/FirebaseService.php` and
-`frontend/src/firebase/config.js` detect missing credentials and degrade
-gracefully (the chat widget shows "temporarily unavailable"), so the rest of
-the app runs fully without it. Fill in `FIREBASE_*` (backend `.env`) and
-`VITE_FIREBASE_*` (frontend `.env`) once a Firebase project exists.
+The chat assistant answers from keyword rules and the live inventory (no outside AI
+service). Support chats and staff alerts are stored in MySQL; the browser checks for new
+messages every few seconds (4 s in an open chat, 20 s for the staff bell).
 
 ## Project structure
 

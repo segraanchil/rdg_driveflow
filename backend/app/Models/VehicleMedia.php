@@ -20,7 +20,10 @@ class VehicleMedia extends Model
     /** Interior look-around taken frame by frame with the guided capture page (no stitching). */
     public const TYPE_INTERIOR_FRAME = 'interior_frame';
 
-    public const TYPES = [self::TYPE_360_FRAME, self::TYPE_INTERIOR_360, self::TYPE_INTERIOR_FRAME, self::TYPE_PHOTO];
+    /** A short walk-around or engine-start video (MP4/WebM/MOV), shown under the photos. */
+    public const TYPE_VIDEO = 'video';
+
+    public const TYPES = [self::TYPE_360_FRAME, self::TYPE_INTERIOR_360, self::TYPE_INTERIOR_FRAME, self::TYPE_PHOTO, self::TYPE_VIDEO];
 
     protected $table = 'vehicle_media';
 

@@ -36,7 +36,8 @@ class InventoryController extends Controller
             ->when($request->filled('q'), fn ($q) => $q->where(fn ($w) => $w
                 ->where('make', 'like', $like($request->string('q')))
                 ->orWhere('model', 'like', $like($request->string('q')))
-                ->orWhere('plate_number', 'like', $like($request->string('q')))))
+                ->orWhere('plate_number', 'like', $like($request->string('q')))
+                ->orWhere('stock_number', 'like', $like($request->string('q')))))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
             ->latest()
             ->paginate(50);
@@ -63,11 +64,15 @@ class InventoryController extends Controller
 
         $data['repair_fees'] ??= 0;
         $data['margin_percent'] ??= MarginSettingController::current(); // CEO's global margin by default
-        $data['selling_price'] = $this->calculateSellingPrice($data['acquisition_cost'], $data['repair_fees'], $data['margin_percent']);
+        $data['selling_price'] = Vehicle::priceFor($data['acquisition_cost'], $data['repair_fees'], $data['margin_percent']);
         $data['status'] ??= Vehicle::STATUS_AVAILABLE;
         $data['last_updated'] = now();
 
         $vehicle = Vehicle::create($data);
+        // The repair amount typed when adding the car becomes its first itemized expense.
+        if ((float) $data['repair_fees'] > 0) {
+            $vehicle->expenses()->create(['category' => 'repair', 'description' => 'Repairs & reconditioning', 'amount' => $data['repair_fees'], 'created_by' => $request->user()->id]);
+        }
         $this->storePhotos($vehicle, $photos, $mediaType);
 
         return response()->json($vehicle->load('media')->makeVisible(Vehicle::STAFF_FIELDS), 201);
@@ -79,8 +84,16 @@ class InventoryController extends Controller
         $photos = $request->file('photos', []);
         $mediaType = $request->input('media_type', VehicleMedia::TYPE_360_FRAME);
         unset($data['photos'], $data['media_type']);
-        if (array_key_exists('repair_fees', $data)) {
-            $data['repair_fees'] ??= 0;
+        // After a car is added, its repair total comes from its itemized expenses (VehicleRecordsController).
+        unset($data['repair_fees']);
+
+        // Sold: cost and margin are part of the sale's profit and can't change.
+        if ($vehicle->isCostLocked()) {
+            foreach (['acquisition_cost', 'margin_percent'] as $field) {
+                if (array_key_exists($field, $data) && $data[$field] !== null && (float) $data[$field] !== (float) $vehicle->{$field}) {
+                    throw ValidationException::withMessages([$field => ['This car is sold, so its cost and margin are locked.']]);
+                }
+            }
         }
         if (array_key_exists('margin_percent', $data) && $data['margin_percent'] === null) {
             unset($data['margin_percent']);
@@ -99,7 +112,7 @@ class InventoryController extends Controller
         $vehicle->fill($data);
 
         if ($vehicle->isDirty(['acquisition_cost', 'repair_fees', 'margin_percent'])) {
-            $vehicle->selling_price = $this->calculateSellingPrice($vehicle->acquisition_cost, $vehicle->repair_fees, $vehicle->margin_percent);
+            $vehicle->selling_price = Vehicle::priceFor($vehicle->acquisition_cost, $vehicle->repair_fees, $vehicle->margin_percent);
         }
 
         $vehicle->last_updated = now();
@@ -239,11 +252,15 @@ class InventoryController extends Controller
             'plate_number' => ['sometimes', 'nullable', 'string', 'max:20'],
             'engine_number' => ['sometimes', 'nullable', 'string', 'max:40'],
             'chassis_number' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'registration_expiry' => ['sometimes', 'nullable', 'date'],
             // Sent as tags[]; a single empty "tags" clears them.
             'tags' => ['sometimes', 'nullable', 'array', 'max:'.Vehicle::MAX_TAGS],
             'tags.*' => ['nullable', 'string', 'max:'.Vehicle::MAX_TAG_LENGTH],
             'media_type' => ['sometimes', Rule::in(VehicleMedia::TYPES)],
-            'photos.*' => ['nullable', 'image', 'max:10240'],
+            // Videos: MP4/WebM/MOV up to 50 MB each; everything else is an image up to 10 MB.
+            'photos.*' => $request->input('media_type') === VehicleMedia::TYPE_VIDEO
+                ? ['nullable', 'file', 'mimetypes:video/mp4,video/webm,video/quicktime', 'max:51200']
+                : ['nullable', 'image', 'max:10240'],
         ], [
             'tags.max' => 'Use up to '.Vehicle::MAX_TAGS.' tags.',
             'tags.*.max' => 'Keep each tag to '.Vehicle::MAX_TAG_LENGTH.' characters.',
@@ -256,13 +273,6 @@ class InventoryController extends Controller
         return $data;
     }
 
-    private function calculateSellingPrice(float $acquisitionCost, float $repairFees, float $marginPercent): float
-    {
-        $cost = $acquisitionCost + $repairFees;
-
-        return round($cost + ($cost * $marginPercent / 100), 2);
-    }
-
     /** Appends uploaded images in order, after any existing media. */
     private function storePhotos(Vehicle $vehicle, array $photos, string $type): void
     {
@@ -270,8 +280,8 @@ class InventoryController extends Controller
             return;
         }
 
-        // Real photos replace the generated sample showroom for this car.
-        foreach ($vehicle->media()->where('is_sample', true)->get() as $sample) {
+        // Real photos replace the generated sample showroom for this car (a video doesn't).
+        foreach ($type === VehicleMedia::TYPE_VIDEO ? [] : $vehicle->media()->where('is_sample', true)->get() as $sample) {
             Storage::disk('public')->delete($sample->file_path);
             $sample->delete();
         }
@@ -279,9 +289,10 @@ class InventoryController extends Controller
         $nextOrder = (int) $vehicle->media()->max('sort_order') + 1;
 
         foreach (array_values($photos) as $i => $photo) {
+            $stored = $photo->store($type === VehicleMedia::TYPE_VIDEO ? 'uploads/vehicle_videos' : 'uploads/vehicle_media', 'public');
             VehicleMedia::create([
                 'vehicle_id' => $vehicle->id,
-                'file_path' => ImageShrinker::shrinkStored($photo->store('uploads/vehicle_media', 'public')),
+                'file_path' => $type === VehicleMedia::TYPE_VIDEO ? $stored : ImageShrinker::shrinkStored($stored),
                 'type' => $type,
                 'sort_order' => $nextOrder + $i,
             ]);

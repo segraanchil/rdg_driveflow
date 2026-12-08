@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   Car, ClipboardCheck, CalendarClock, Landmark, Receipt, FileText, FileSignature, ShieldCheck, Users,
-  LayoutDashboard, TrendingUp, Settings, UserCog, LogOut, Menu, X, Gauge, ExternalLink, KeyRound, MessagesSquare, IdCard,
-} from 'lucide-react'
+  LayoutDashboard, TrendingUp, Settings, UserCog, LogOut, Menu, X, Gauge, ExternalLink, KeyRound, MessagesSquare, IdCard, ShieldAlert } from 'lucide-react'
 import apiClient from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
 import { initials } from '../../lib/format'
@@ -55,6 +54,7 @@ const CEO_SECTIONS = [
     links: [
       { to: '/ceo/settings', label: 'Business Settings', icon: Settings },
       { to: '/ceo/staff', label: 'Manage Accounts', icon: UserCog },
+      { to: '/ceo/activity', label: 'Activity Log', icon: ShieldAlert },
     ],
   },
 ]

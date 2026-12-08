@@ -68,6 +68,8 @@ class FinancingReviewController extends Controller
 
     public function downloadDocument(FinancingDocument $document): StreamedResponse
     {
+        \App\Support\Activity::log(\App\Models\ActivityLog::VIEWED, "Opened financing document {$document->doc_type} of application #{$document->application_id}", $document);
+
         return Storage::disk('public')->download($document->file_path);
     }
 }

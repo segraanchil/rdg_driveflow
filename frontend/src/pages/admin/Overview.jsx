@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ClipboardCheck, Receipt, CalendarClock, Landmark, ShieldCheck, Users, ArrowRight, ImageOff, Clock, CheckCircle2, Plus, PartyPopper, MessagesSquare, SearchCheck, IdCard } from 'lucide-react'
+import { ClipboardCheck, Receipt, CalendarClock, Landmark, ShieldCheck, Users, ArrowRight, ImageOff, Clock, CheckCircle2, Plus, PartyPopper, MessagesSquare, SearchCheck, IdCard, CalendarX } from 'lucide-react'
 import apiClient from '../../api/client'
 import PageLoader from '../../components/ui/PageLoader'
 import { useAuth } from '../../context/AuthContext'
@@ -35,6 +35,7 @@ export default function Overview() {
     [c.open_claims, ShieldCheck, 'warranty claim', 'open', '/admin/warranty-claims', 'Open'],
     [c.new_leads, Users, 'car', 'offered to us for appraisal', '/admin/acquisition-leads', 'Appraise'],
     [data.cars_without_photos.length, ImageOff, 'car on sale', 'without real photos', '/admin/inventory', 'Add photos'],
+    [(data.registration_due ?? []).length, CalendarX, 'car', 'with registration expiring in 30 days or already expired', '/admin/inventory', 'Renew'],
   ].filter(([n]) => n > 0)
 
   const upcoming = [

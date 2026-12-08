@@ -11,6 +11,7 @@ use App\Models\Sale;
 use App\Models\TestDrive;
 use App\Models\Vehicle;
 use App\Models\WarrantyClaim;
+use App\Support\RegistrationReminders;
 
 /** Admin landing page: what needs doing today, in one place. */
 class OverviewController extends Controller
@@ -18,6 +19,7 @@ class OverviewController extends Controller
     public function index()
     {
         Reservation::expireOverdue();
+        RegistrationReminders::send(); // no cron needed: checked whenever an admin opens the Overview
 
         $pending = Reservation::with(['vehicle', 'buyer:id,name'])->where('status', Reservation::STATUS_PENDING)->orderBy('expires_at')->take(5)->get();
         $readyToSell = Reservation::with(['vehicle', 'buyer:id,name'])->readyToSell()->oldest()->take(5)->get();
@@ -45,6 +47,7 @@ class OverviewController extends Controller
             'ready_to_sell' => $readyToSell,
             'upcoming_test_drives' => $testDrives,
             'recent_sales' => Sale::with(['vehicle', 'buyer:id,name', 'legalDocuments:id,sale_id,doc_type'])->latest('sale_date')->latest('id')->take(5)->get(),
+            'registration_due' => RegistrationReminders::due(),
             'cars_without_photos' => Vehicle::where('status', Vehicle::STATUS_AVAILABLE)->whereDoesntHave('media', fn ($q) => $q->where('is_sample', false))->get(['id', 'year', 'make', 'model']),
         ]);
     }

@@ -46,6 +46,7 @@ const ExpansionFund = lazy(() => import('./pages/ceo/ExpansionFund'))
 const MarginSettings = lazy(() => import('./pages/ceo/MarginSettings'))
 const BusinessSettings = lazy(() => import('./pages/ceo/BusinessSettings'))
 const StaffManagement = lazy(() => import('./pages/ceo/StaffManagement'))
+const ActivityLog = lazy(() => import('./pages/ceo/ActivityLog'))
 
 export default function App() {
   return (
@@ -140,6 +141,7 @@ export default function App() {
         <Route path="/ceo" element={<Navigate to="/ceo/dashboard" replace />} />
         <Route path="/ceo/margin-settings" element={<MarginSettings />} />
         <Route path="/ceo/settings" element={<BusinessSettings />} />
+        <Route path="/ceo/activity" element={<ActivityLog />} />
         <Route path="/ceo/staff" element={<StaffManagement />} />
         <Route path="/ceo/account" element={<Account />} />
       </Route>
