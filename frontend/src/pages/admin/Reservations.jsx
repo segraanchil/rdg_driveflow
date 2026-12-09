@@ -45,7 +45,15 @@ export default function Reservations() {
   }
 
   async function reject(r) {
-    const result = await confirm({
+    // A verified reservation was already paid and confirmed: ending it is a cancellation (e.g. the buyer backed out).
+    const verified = r.status === 'verified'
+    const result = await confirm(verified ? {
+      title: 'Cancel this reservation?',
+      message: <>The {vehicleName(r.vehicle)} goes back on sale and <strong>{r.buyer?.name}</strong> is emailed that the reservation was cancelled.</>,
+      confirmLabel: 'Cancel and release car',
+      tone: 'danger',
+      input: 'Reason, e.g. “Buyer backed out” (optional)',
+    } : {
       title: 'Reject this reservation?',
       message: <>The {vehicleName(r.vehicle)} goes back on sale and <strong>{r.buyer?.name}</strong> is emailed. Add a reason so they know what to fix.</>,
       confirmLabel: 'Reject and release car',
@@ -54,7 +62,7 @@ export default function Reservations() {
     })
     if (!result) return
     await apiClient.post(`/admin/reservations/${r.id}/reject`, { reason: result.value || undefined })
-    toast.success('Reservation rejected. The car is available again.')
+    toast.success(verified ? 'Reservation cancelled. The car is available again.' : 'Reservation rejected. The car is available again.')
     setProof(null)
     load()
   }

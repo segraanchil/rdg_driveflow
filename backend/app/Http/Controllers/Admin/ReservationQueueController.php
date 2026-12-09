@@ -68,12 +68,26 @@ class ReservationQueueController extends Controller
             throw ValidationException::withMessages(['reservation' => ["This reservation is already {$reservation->status}."]]);
         }
 
+        // A verified reservation was already paid and confirmed, so ending it is a cancellation, not a failed check.
+        $wasVerified = $reservation->status === Reservation::STATUS_VERIFIED;
+
         DB::transaction(function () use ($reservation) {
             $reservation->update(['status' => Reservation::STATUS_REJECTED]);
             $reservation->vehicle()->where('status', Vehicle::STATUS_RESERVED)->update(['status' => Vehicle::STATUS_AVAILABLE, 'last_updated' => now()]);
         });
 
         $v = $reservation->vehicle;
+
+        if ($wasVerified) {
+            BuyerNotice::send($reservation->buyer, 'Your reservation has been cancelled', array_filter([
+                "Your reservation for the {$v->year} {$v->make} {$v->model} has been cancelled, and the car has been released.",
+                ! empty($data['reason']) ? 'Reason: '.$data['reason'] : null,
+                'The reservation fee follows the reservation terms you agreed to. For questions, reply to this email or visit our showroom.',
+            ]), 'Browse cars', '/inventory');
+
+            return response()->json($reservation);
+        }
+
         BuyerNotice::send($reservation->buyer, 'Your reservation could not be verified', array_filter([
             "We couldn’t verify the reservation payment for the {$v->year} {$v->make} {$v->model}, so the car has been released.",
             ! empty($data['reason']) ? 'Reason: '.$data['reason'] : null,
