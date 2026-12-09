@@ -20,12 +20,13 @@
     } catch (\Throwable $e) {
         $address = $hours = $phone = $contactEmail = null;
     }
-    // The logo is white on the header's dark colour, baked into one picture, so it is visible even when a
+    // The header looks like the sign-in panel: dark #141414 with faint diagonal lines and the white logo
+    // (transparent, so the lines show through it), all baked into one picture so it stays the same when a
     // mail app drops background colours or switches to dark mode. It travels inside the email (inline
     // attachment) so blocked web pictures don't hide it. Falls back to the website copy in previews.
-    $logo = $site.'/brand/logo-white.png';
+    $header = $site.'/brand/email-header.png';
     if (isset($message) && is_object($message) && method_exists($message, 'embed')) {
-        try { $logo = $message->embed(resource_path('email/logo.png')); } catch (\Throwable $e) {}
+        try { $header = $message->embed(resource_path('email/header.png')); } catch (\Throwable $e) {}
     }
 @endphp
 <!doctype html>
@@ -46,11 +47,11 @@
         <tr>
             <td align="center" style="padding:32px 12px;">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px; font-family:{!! $fontBody !!}; color:#404040;">
-                    {{-- Header: dark container with the logo --}}
+                    {{-- Header: the sign-in panel's look (lines + white logo), one picture with its corners rounded in it --}}
                     <tr>
-                        <td align="center" bgcolor="#141414" style="background:#141414; border-radius:18px 18px 0 0; padding:28px 24px 24px;">
-                            <a href="{{ $site }}" style="text-decoration:none;">
-                                <img src="{{ $logo }}" width="150" height="92" alt="RDG Car Deals &amp; Services" style="display:block; margin:0 auto; border:0; width:150px; height:auto; color:#ffffff; font-family:{!! $fontDisplay !!}; font-size:22px; font-style:italic; font-weight:700;">
+                        <td align="center" bgcolor="#141414" style="background:#141414; border-radius:18px 18px 0 0; padding:0; line-height:0; font-size:0;">
+                            <a href="{{ $site }}" style="text-decoration:none; display:block;">
+                                <img src="{{ $header }}" width="520" height="180" alt="RDG Car Deals &amp; Services" style="display:block; width:100%; max-width:520px; height:auto; border:0; border-radius:18px 18px 0 0; color:#ffffff; font-family:{!! $fontDisplay !!}; font-size:22px; font-style:italic; font-weight:700; line-height:180px; text-align:center;">
                             </a>
                         </td>
                     </tr>
