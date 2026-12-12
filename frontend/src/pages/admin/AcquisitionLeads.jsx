@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Gauge, CalendarDays, UserRound, Mail, ImageOff, X, ChevronLeft, ChevronRight, StickyNote, CarFront, Check,
-  Search, Send, ThumbsUp, Ban, Lock, Hourglass, Phone, Expand, ArrowRight, FileText,
+  Search, Send, ThumbsUp, Ban, Lock, Hourglass, Phone, Expand, ArrowRight, FileText, Repeat,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import apiClient, { backendUrl } from '../../api/client'
@@ -16,10 +16,14 @@ const STATUS = {
   submitted: { label: 'New', chip: 'bg-amber-50 text-amber-700 ring-amber-600/20' },
   under_appraisal: { label: 'Appraising', chip: 'bg-sky-50 text-sky-700 ring-sky-600/20' },
   offer_made: { label: 'Offer sent', chip: 'bg-violet-50 text-violet-700 ring-violet-600/20' },
+  counter_offered: { label: 'Counter offer', chip: 'bg-amber-50 text-amber-700 ring-amber-600/20' },
   accepted: { label: 'Accepted', chip: 'bg-green-50 text-green-700 ring-green-600/20' },
   declined: { label: 'Declined', chip: 'bg-slate-100 text-slate-500 ring-slate-500/20' },
 }
-const FILTERS = ['all', 'submitted', 'under_appraisal', 'offer_made', 'accepted', 'declined']
+const FILTERS = ['all', 'submitted', 'under_appraisal', 'offer_made', 'counter_offered', 'accepted', 'declined']
+// The appraiser's scale (same words the seller uses) and the sections it is applied to; mirrors AcquisitionLead::RATINGS / APPRAISAL_SECTIONS.
+const RATINGS = ['Excellent', 'Good', 'Fair', 'Needs repair']
+const SECTIONS = [['exterior', 'Exterior and body'], ['interior', 'Interior'], ['engine', 'Engine and mechanical'], ['papers', 'Papers (OR/CR)']]
 const STEPS = [['submitted', 'Received'], ['under_appraisal', 'Appraising'], ['offer_made', 'Offer sent'], ['accepted', 'Deal']]
 const peso = (n) => `₱${Number(n).toLocaleString()}`
 
@@ -89,7 +93,7 @@ export default function AcquisitionLeads() {
 
 function Stepper({ status }) {
   if (status === 'declined') return null
-  return <ProgressSteps className="mt-4" size="sm" steps={STEPS} current={STEPS.findIndex(([k]) => k === status)} complete={status === 'accepted'} />
+  return <ProgressSteps className="mt-4" size="sm" steps={STEPS} current={STEPS.findIndex(([k]) => k === (status === 'counter_offered' ? 'offer_made' : status))} complete={status === 'accepted'} />
 }
 
 function LeadCard({ lead, onSaved, onPhoto }) {
@@ -99,6 +103,7 @@ function LeadCard({ lead, onSaved, onPhoto }) {
   const [offer, setOffer] = useState(lead.offer_amount ? String(Math.round(lead.offer_amount)) : '')
   const [notes, setNotes] = useState(lead.admin_notes ?? '')
   const [revising, setRevising] = useState(false)
+  const [appraisal, setAppraisal] = useState(lead.appraisal ?? {})
   const [error, setError] = useState(null)
   const [confirm, confirmUi] = useConfirm()
   const status = STATUS[lead.status] ?? { label: lead.status, chip: 'bg-slate-100 text-slate-600' }
@@ -112,6 +117,7 @@ function LeadCard({ lead, onSaved, onPhoto }) {
         status: nextStatus,
         offer_amount: offer === '' ? null : offer,
         admin_notes: notes || null,
+        appraisal,
         ...extra,
       }, { loadingText: nextStatus === 'offer_made' ? 'Sending offer…' : 'Updating lead…', quietErrors: true })
       setRevising(false)
@@ -140,6 +146,15 @@ function LeadCard({ lead, onSaved, onPhoto }) {
     } catch {
       toast.error('Could not open the OR/CR.')
     }
+  }
+
+  async function acceptCounter() {
+    const ok = await confirm({
+      title: `Accept ${peso(lead.counter_amount)}?`,
+      message: <>We will buy the {carName} at the seller’s price of <strong>{peso(lead.counter_amount)}</strong> ({pesoInWords(lead.counter_amount)}). The seller is emailed, the car goes to Inventory as “For inspection”, and the lead is closed.</>,
+      confirmLabel: 'Accept counter offer',
+    })
+    if (ok && await save('accepted')) toast.success('Counter offer accepted')
   }
 
   async function markAccepted() {
@@ -242,6 +257,9 @@ function LeadCard({ lead, onSaved, onPhoto }) {
             </div>
           )}
 
+          <AppraisalPanel value={appraisal} onChange={setAppraisal} readOnly={closed}
+            onSave={['submitted', 'under_appraisal'].includes(lead.status) ? async () => (await save('under_appraisal')) && toast.success('Appraisal saved') : null} />
+
           <Stepper status={lead.status} />
 
           {/* Next step */}
@@ -260,6 +278,22 @@ function LeadCard({ lead, onSaved, onPhoto }) {
                   {lead.admin_notes && <p className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600"><StickyNote size={12} className="mr-1 inline" />{lead.admin_notes}</p>}
                 </div>
               </div>
+            ) : lead.status === 'counter_offered' && !revising ? (
+              <>
+                <div className="flex gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-700"><Repeat size={17} /></span>
+                  <div className="text-sm">
+                    <p className="font-bold text-slate-900">The seller counter-offered {peso(lead.counter_amount)}</p>
+                    <p className="text-slate-500">Our offer was {peso(lead.offer_amount)}{specs.asking_price ? ` · they first asked ${peso(specs.asking_price)}` : ''}.</p>
+                    {lead.counter_note && <p className="mt-1 rounded-lg bg-slate-50 p-2 text-xs text-slate-600"><StickyNote size={12} className="mr-1 inline" />{lead.counter_note}</p>}
+                  </div>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button onClick={acceptCounter} className="rdg-btn px-3 py-2 text-sm"><ThumbsUp size={15} /> Accept {peso(lead.counter_amount)}</button>
+                  <button onClick={() => { setOffer(String(Math.round(lead.counter_amount))); setRevising(true) }} className="rdg-btn-ghost px-3 py-2 text-sm"><Send size={15} /> Send a new offer</button>
+                  <button onClick={decline} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"><Ban size={15} /> Decline</button>
+                </div>
+              </>
             ) : lead.status === 'offer_made' && !revising ? (
               <>
                 <div className="flex gap-3">
@@ -289,7 +323,7 @@ function LeadCard({ lead, onSaved, onPhoto }) {
                   </>
                 ) : (
                   <>
-                    <p className="mt-1 text-sm text-slate-600">{revising && lead.status === 'offer_made' ? 'Send the seller a new amount. They’ll get another email.' : 'Enter your offer. The seller is emailed and answers online.'}</p>
+                    <p className="mt-1 text-sm text-slate-600">{revising && ['offer_made', 'counter_offered'].includes(lead.status) ? 'Send the seller a new amount. They’ll get another email.' : 'Enter your offer. The seller is emailed and answers online.'}</p>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
                       <label className="block">
                         <span className="rdg-label">Your offer</span>
@@ -302,7 +336,7 @@ function LeadCard({ lead, onSaved, onPhoto }) {
                       </label>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <button onClick={sendOffer} className="rdg-btn px-3 py-2 text-sm"><Send size={15} /> {lead.status === 'offer_made' ? 'Send new offer' : 'Send offer to seller'}</button>
+                      <button onClick={sendOffer} className="rdg-btn px-3 py-2 text-sm"><Send size={15} /> {['offer_made', 'counter_offered'].includes(lead.status) ? 'Send new offer' : 'Send offer to seller'}</button>
                       {revising && <button onClick={() => setRevising(false)} className="rdg-btn-ghost px-3 py-2 text-sm">Cancel</button>}
                       {!revising && <button onClick={decline} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"><Ban size={15} /> Decline</button>}
                     </div>
@@ -316,6 +350,40 @@ function LeadCard({ lead, onSaved, onPhoto }) {
       </div>
       {confirmUi}
     </article>
+  )
+}
+
+/** The appraiser's condition rating per section (same scale the seller uses) with a note each. No price is calculated from it; the offer stays the appraiser's decision. */
+function AppraisalPanel({ value, onChange, readOnly, onSave }) {
+  const filled = SECTIONS.some(([k]) => value?.[k]?.rating || value?.[k]?.notes)
+  const [open, setOpen] = useState(false)
+  if (readOnly && !filled) return null
+  const set = (key, patch) => onChange({ ...value, [key]: { ...(value?.[key] ?? {}), ...patch } })
+  return (
+    <div className="mt-3 rounded-xl border border-slate-200">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left">
+        <span className="text-sm font-bold text-slate-900">Appraisal by section</span>
+        <span className="flex items-center gap-2 text-xs text-slate-500">{SECTIONS.filter(([k]) => value?.[k]?.rating).length} of {SECTIONS.length} rated <ChevronRight size={14} className={`transition ${open ? 'rotate-90' : ''}`} /></span>
+      </button>
+      {open && (
+        <div className="space-y-3 border-t border-slate-100 p-3">
+          {SECTIONS.map(([key, label]) => (
+            <div key={key}>
+              <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">{label}</p>
+              <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={label}>
+                {RATINGS.map((r) => (
+                  <button type="button" role="radio" aria-checked={value?.[key]?.rating === r} key={r} disabled={readOnly}
+                    onClick={() => set(key, { rating: value?.[key]?.rating === r ? '' : r })}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${value?.[key]?.rating === r ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'} disabled:cursor-default`}>{r}</button>
+                ))}
+              </div>
+              <input value={value?.[key]?.notes ?? ''} disabled={readOnly} maxLength={500} onChange={(e) => set(key, { notes: e.target.value })} placeholder="Notes (optional)" className="mt-1.5 w-full text-sm" />
+            </div>
+          ))}
+          {onSave && <button type="button" onClick={onSave} className="rdg-btn-ghost px-3 py-2 text-sm">Save appraisal</button>}
+        </div>
+      )}
+    </div>
   )
 }
 

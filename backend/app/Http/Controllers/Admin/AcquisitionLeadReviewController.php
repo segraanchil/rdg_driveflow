@@ -54,6 +54,7 @@ class AcquisitionLeadReviewController extends Controller
         AcquisitionLead::STATUS_SUBMITTED => [AcquisitionLead::STATUS_UNDER_APPRAISAL, AcquisitionLead::STATUS_OFFER_MADE, AcquisitionLead::STATUS_DECLINED],
         AcquisitionLead::STATUS_UNDER_APPRAISAL => [AcquisitionLead::STATUS_UNDER_APPRAISAL, AcquisitionLead::STATUS_OFFER_MADE, AcquisitionLead::STATUS_DECLINED],
         AcquisitionLead::STATUS_OFFER_MADE => [AcquisitionLead::STATUS_OFFER_MADE, AcquisitionLead::STATUS_ACCEPTED, AcquisitionLead::STATUS_DECLINED],
+        AcquisitionLead::STATUS_COUNTER_OFFERED => [AcquisitionLead::STATUS_OFFER_MADE, AcquisitionLead::STATUS_ACCEPTED, AcquisitionLead::STATUS_DECLINED],
     ];
 
     public function update(Request $request, AcquisitionLead $lead)
@@ -72,6 +73,9 @@ class AcquisitionLeadReviewController extends Controller
             ])],
             'offer_amount' => ['nullable', 'numeric', 'min:0', 'required_if:status,' . AcquisitionLead::STATUS_OFFER_MADE],
             'admin_notes' => ['nullable', 'string', 'max:2000'],
+            'appraisal' => ['sometimes', 'nullable', 'array'],
+            'appraisal.*.rating' => ['nullable', Rule::in(AcquisitionLead::RATINGS)],
+            'appraisal.*.notes' => ['nullable', 'string', 'max:500'],
         ], [
             'offer_amount.required_if' => 'Enter the offer amount before marking an offer as made.',
         ]);
@@ -81,6 +85,21 @@ class AcquisitionLeadReviewController extends Controller
                 AcquisitionLead::STATUS_ACCEPTED => 'Send an offer first. A lead can only be marked accepted after the seller has an offer.',
                 default => 'This step isn’t available for the lead’s current status. Refresh the page.',
             }]]);
+        }
+
+        // Only the known sections are kept; empty ones are dropped.
+        if (array_key_exists('appraisal', $data)) {
+            $data['appraisal'] = collect($data['appraisal'] ?? [])->only(array_keys(AcquisitionLead::APPRAISAL_SECTIONS))
+                ->filter(fn ($v) => ! empty($v['rating']) || ! empty($v['notes']))->all() ?: null;
+        }
+
+        $fromCounter = $lead->status === AcquisitionLead::STATUS_COUNTER_OFFERED;
+        if ($fromCounter && $data['status'] === AcquisitionLead::STATUS_ACCEPTED) {
+            $data['offer_amount'] = $lead->counter_amount;   // the deal is at the seller's counter price
+        }
+        if ($fromCounter && $data['status'] === AcquisitionLead::STATUS_OFFER_MADE) {
+            $data['counter_amount'] = null;                  // answered with a revised offer
+            $data['counter_note'] = null;
         }
 
         $offerSent = $data['status'] === AcquisitionLead::STATUS_OFFER_MADE;
@@ -98,6 +117,12 @@ class AcquisitionLeadReviewController extends Controller
                 "Our appraiser reviewed your {$s['year']} {$s['make']} {$s['model']} and offers ₱".number_format((float) $lead->offer_amount).'.',
                 'Open your submission to accept or decline the offer.',
             ], 'View the offer', "/appraisal-status/{$lead->id}");
+        } elseif ($fromCounter && $data['status'] === AcquisitionLead::STATUS_ACCEPTED) {
+            $s = $lead->vehicle_specs ?? [];
+            \App\Support\BuyerNotice::send($lead->seller, 'We accepted your price', [
+                "We agree to buy your {$s['year']} {$s['make']} {$s['model']} at ₱".number_format((float) $lead->offer_amount).'.',
+                'Our team will contact you to schedule the inspection and hand-over.',
+            ], 'View your submission', "/appraisal-status/{$lead->id}");
         } elseif ($data['status'] === AcquisitionLead::STATUS_DECLINED) {
             $s = $lead->vehicle_specs ?? [];
             \App\Support\BuyerNotice::send($lead->seller, 'Update on your car submission', [

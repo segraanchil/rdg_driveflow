@@ -43,6 +43,7 @@ class SettingController extends Controller
             'business_hours' => ['sometimes', 'nullable', 'string', 'max:120'],
             'business_phone' => ['sometimes', 'nullable', 'string', 'max:40'],
             'business_email' => ['sometimes', 'nullable', 'email', 'max:120'],
+            'seller_price_guide' => ['sometimes', 'nullable', 'string', 'max:4000'],
         ]);
 
         Setting::put($data);

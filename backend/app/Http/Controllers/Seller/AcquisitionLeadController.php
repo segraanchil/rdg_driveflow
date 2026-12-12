@@ -112,10 +112,32 @@ class AcquisitionLeadController extends Controller
     public function respond(Request $request, AcquisitionLead $lead)
     {
         abort_unless($lead->seller_id === $request->user()->id, 403);
-        $data = $request->validate(['decision' => ['required', Rule::in(['accept', 'decline'])]]);
+        $data = $request->validate([
+            'decision' => ['required', Rule::in(['accept', 'decline', 'counter'])],
+            'counter_amount' => ['required_if:decision,counter', 'nullable', 'numeric', 'min:10000', 'max:100000000'],
+            'counter_note' => ['nullable', 'string', 'max:500'],
+        ], ['counter_amount.required_if' => 'Enter the price you would accept.', 'counter_amount.min' => 'Enter the full amount in pesos, e.g. 450,000.']);
 
         if ($lead->status !== AcquisitionLead::STATUS_OFFER_MADE) {
             throw ValidationException::withMessages(['decision' => ['There is no open offer to answer for this car.']]);
+        }
+
+        if ($data['decision'] === 'counter') {
+            $lead->update([
+                'status' => AcquisitionLead::STATUS_COUNTER_OFFERED,
+                'counter_amount' => $data['counter_amount'],
+                'counter_note' => $data['counter_note'] ?? null,
+            ]);
+            $s = $lead->vehicle_specs ?? [];
+            AdminAlert::notify(
+                'lead',
+                'Seller sent a counter offer',
+                "{$request->user()->name} asks ₱".number_format((float) $data['counter_amount'])." for the {$s['year']} {$s['make']} {$s['model']} (our offer: ₱".number_format((float) $lead->offer_amount).').',
+                '/admin/acquisition-leads',
+                'both',
+            );
+
+            return response()->json($lead);
         }
 
         $accepted = $data['decision'] === 'accept';

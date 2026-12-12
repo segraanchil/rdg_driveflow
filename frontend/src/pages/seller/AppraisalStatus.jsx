@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Check, Banknote, StickyNote, ArrowLeft, XCircle } from 'lucide-react'
+import { Check, Banknote, StickyNote, ArrowLeft, XCircle, Hourglass, Repeat } from 'lucide-react'
 import apiClient, { backendUrl } from '../../api/client'
 import PageLoader from '../../components/ui/PageLoader'
 import { ProgressSteps } from '../../components/ui/kit'
 import { useConfirm } from '../../components/ui/Modal'
 import { toast } from '../../lib/toast'
-import { peso } from '../../lib/format'
+import { peso, apiError } from '../../lib/format'
+import PesoInput from '../../components/ui/PesoInput'
 
 const STEPS = [
   ['submitted', 'Submitted'],
@@ -20,6 +21,9 @@ export default function AppraisalStatus() {
   const { id } = useParams()
   const [lead, setLead] = useState(null)
   const [confirm, confirmUi] = useConfirm()
+  const [countering, setCountering] = useState(false)
+  const [counter, setCounter] = useState({ amount: '', note: '' })
+  const [counterError, setCounterError] = useState(null)
 
   async function respond(decision) {
     const ok = await confirm({
@@ -32,6 +36,19 @@ export default function AppraisalStatus() {
     const { data } = await apiClient.post(`/seller/acquisition-leads/${id}/respond`, { decision })
     setLead(data)
     toast.success(decision === 'accept' ? 'Offer accepted. We’ll contact you soon.' : 'Offer declined.')
+  }
+
+  async function sendCounter(e) {
+    e.preventDefault()
+    setCounterError(null)
+    if (Number(counter.amount) < 10000) return setCounterError('Enter the full amount in pesos, e.g. 450,000.')
+    try {
+      const { data } = await apiClient.post(`/seller/acquisition-leads/${id}/respond`, { decision: 'counter', counter_amount: counter.amount, counter_note: counter.note || null }, { quietErrors: true, loadingText: 'Sending your counter offer…' })
+      setLead(data); setCountering(false)
+      toast.success('Counter offer sent. We’ll reply soon.')
+    } catch (err) {
+      setCounterError(apiError(err, 'Could not send your counter offer.'))
+    }
   }
 
   const [missing, setMissing] = useState(false)
@@ -51,7 +68,7 @@ export default function AppraisalStatus() {
 
   const specs = lead.vehicle_specs ?? {}
   const declined = lead.status === 'declined'
-  const current = STEPS.findIndex(([key]) => key === lead.status)
+  const current = STEPS.findIndex(([key]) => key === (lead.status === 'counter_offered' ? 'offer_made' : lead.status))
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -75,11 +92,32 @@ export default function AppraisalStatus() {
             {lead.status === 'offer_made' ? (
               <div className="mt-4 flex flex-wrap gap-2">
                 <button onClick={() => respond('accept')} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-sm font-bold text-slate-900 hover:bg-slate-100"><Check size={16} /> Accept offer</button>
+                <button onClick={() => { setCountering((v) => !v); setCounter((c) => ({ ...c, amount: c.amount || String(lead.vehicle_specs?.asking_price ?? '') })) }} className="inline-flex items-center gap-1.5 rounded-lg border border-white/40 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10"><Repeat size={15} /> Counter offer</button>
                 <button onClick={() => respond('decline')} className="inline-flex items-center gap-1.5 rounded-lg border border-white/40 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10">Decline</button>
               </div>
+            ) : lead.status === 'counter_offered' ? (
+              <p className="mt-1 text-sm text-slate-200">Waiting for our reply to your counter offer of ₱{Number(lead.counter_amount).toLocaleString()}.</p>
             ) : (
               <p className="mt-1 text-sm text-slate-200">{lead.status === 'accepted' ? 'You accepted this offer. Our team will contact you for the inspection and hand-over.' : 'Our team will contact you about the next steps.'}</p>
             )}
+          </div>
+        )}
+        {lead.status === 'offer_made' && countering && (
+          <form onSubmit={sendCounter} className="mt-4 rounded-xl border border-slate-200 p-4">
+            <p className="mb-1 text-sm font-bold text-slate-900">Ask for another price</p>
+            <p className="mb-3 text-xs text-slate-500">Tell us the price you would accept. Our staff will accept it, send a new offer, or let you know if they can’t.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block"><span className="rdg-label is-required">Your price</span><PesoInput required min={10000} max={100000000} value={counter.amount} onChange={(v) => setCounter((c) => ({ ...c, amount: v }))} placeholder="450,000" /></label>
+              <label className="block"><span className="rdg-label">Note (optional)</span><textarea rows={2} maxLength={500} value={counter.note} onChange={(e) => setCounter((c) => ({ ...c, note: e.target.value }))} className="w-full text-sm" placeholder="e.g. New tires were just installed." /></label>
+            </div>
+            {counterError && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{counterError}</p>}
+            <div className="mt-3 flex gap-2"><button className="rdg-btn px-4 py-2 text-sm">Send counter offer</button><button type="button" onClick={() => setCountering(false)} className="rdg-btn-ghost px-4 py-2 text-sm">Cancel</button></div>
+          </form>
+        )}
+        {lead.status === 'counter_offered' && (
+          <div className="mt-4 flex gap-3 rounded-xl bg-violet-50 p-4 text-sm text-violet-900">
+            <Hourglass size={18} className="mt-0.5 shrink-0" />
+            <div><p className="font-bold">You asked for ₱{Number(lead.counter_amount).toLocaleString()}</p><p>Our offer was ₱{Number(lead.offer_amount).toLocaleString()}.{lead.counter_note ? ` Your note: “${lead.counter_note}”` : ''} We’ll email you when we reply.</p></div>
           </div>
         )}
         {lead.admin_notes && (

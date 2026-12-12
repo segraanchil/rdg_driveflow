@@ -12,6 +12,7 @@ const TABS = [
   { key: 'pricing', label: 'Pricing' },
   { key: 'payments', label: 'Payments' },
   { key: 'terms', label: 'Terms' },
+  { key: 'sellers', label: 'Seller guide' },
   { key: 'loans', label: 'Loan rates' },
   { key: 'fund', label: 'Expansion Fund' },
   { key: 'contact', label: 'Contact info' },
@@ -38,6 +39,10 @@ export default function BusinessSettings() {
       {tab === 'terms' && (
         <SettingsForm values={values} setValues={setValues} note="Buyers must agree to these terms before they can upload their payment screenshot."
           fields={[['reservation_terms', 'Terms and conditions', 'textarea']]} />
+      )}
+      {tab === 'sellers' && (
+        <SettingsForm values={values} setValues={setValues} note="Shown to sellers on Sell Your Car, under the asking price, as “How we price your car”. Write what RDG really looks at, one point per line. Leave it empty to show nothing."
+          fields={[['seller_price_guide', 'How we price your car', 'textarea']]} />
       )}
       {tab === 'loans' && (
         <SettingsForm values={values} setValues={setValues} note="Annual interest rates used for buyers’ monthly estimates. These are placeholders until the partner bank’s rate table is confirmed."

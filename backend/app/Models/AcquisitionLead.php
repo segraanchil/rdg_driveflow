@@ -21,6 +21,19 @@ class AcquisitionLead extends Model
 
     public const STATUS_DECLINED = 'declined';
 
+    /** The seller asked for another price after RDG's offer; staff answer it. */
+    public const STATUS_COUNTER_OFFERED = 'counter_offered';
+
+    /** The appraiser's condition scale (same words the seller uses) and the sections it is applied to. */
+    public const RATINGS = ['Excellent', 'Good', 'Fair', 'Needs repair'];
+
+    public const APPRAISAL_SECTIONS = [
+        'exterior' => 'Exterior and body',
+        'interior' => 'Interior',
+        'engine' => 'Engine and mechanical',
+        'papers' => 'Papers (OR/CR)',
+    ];
+
     /** Accepted or declined: nothing more to do, so the lead can no longer be edited. */
     public const CLOSED = [self::STATUS_ACCEPTED, self::STATUS_DECLINED];
 
@@ -52,6 +65,9 @@ class AcquisitionLead extends Model
         'orcr_path',
         'orcr_name',
         'orcr_mime',
+        'counter_amount',
+        'counter_note',
+        'appraisal',
     ];
 
     /** The OR/CR is private: only staff can open it through its own endpoint. */
@@ -71,6 +87,8 @@ class AcquisitionLead extends Model
         'photos_path' => 'array',
         'photo_labels' => 'array',
         'offer_amount' => 'decimal:2',
+        'counter_amount' => 'decimal:2',
+        'appraisal' => 'array',
     ];
 
     /** The inventory record created when this car was accepted (see LeadToInventory). */

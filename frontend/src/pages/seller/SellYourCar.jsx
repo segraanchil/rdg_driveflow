@@ -54,6 +54,8 @@ export default function SellYourCar() {
   const [error, setError] = useState(null)
   const [missing, setMissing] = useState([])
   const formRef = useRef(null)
+  const [guide, setGuide] = useState('') // "How we price your car", written by the CEO (shown only when it has text)
+  useEffect(() => { apiClient.get('/settings/public', { silent: true }).then(({ data }) => setGuide(data.seller_price_guide ?? '')).catch(() => {}) }, [])
   useEffect(() => { try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(form)) } catch { /* ignore */ } }, [form])
 
   const canSubmit = user && ['buyer', 'seller'].includes(user.role)
@@ -245,6 +247,12 @@ export default function SellYourCar() {
 
             <h3 className="mb-1 mt-6 font-display text-lg font-bold uppercase italic tracking-wide">Your asking price</h3>
             <p className="mb-3 text-sm text-slate-500">How much would you like for the car? Our offer is based on its condition and market prices.</p>
+            {guide.trim() && (
+              <div className="mb-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
+                <p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500"><Info size={13} /> How we price your car</p>
+                <ul className="list-disc space-y-0.5 pl-5">{guide.split('\n').filter((l) => l.trim()).map((l, i) => <li key={i}>{l.replace(/^[-•*]\s*/, '')}</li>)}</ul>
+              </div>
+            )}
             <label className="block sm:max-w-sm">
               <span className="rdg-label is-required">Asking price</span>
               <PesoInput required min={10000} max={50000000} value={form.asking_price} onChange={(v) => setForm((f) => ({ ...f, asking_price: v }))} placeholder="450,000" quick={[250000, 500000, 750000, 1000000, 1500000]} />

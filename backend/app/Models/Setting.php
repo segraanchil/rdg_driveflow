@@ -68,6 +68,8 @@ TXT;
         'business_hours' => 'Mon–Sat, 9:00 AM – 6:00 PM',
         'business_phone' => '',
         'business_email' => '',
+        // "How we price your car" for sellers: written by the CEO; the seller page shows it only when it has text
+        'seller_price_guide' => '',
     ];
 
     /** Keys anyone may read (buyer-facing pages). Everything else is staff-only. */
@@ -75,7 +77,7 @@ TXT;
         'reservation_fee', 'payment_bank_name', 'payment_account_name', 'payment_account_number',
         'payment_ewallet_name', 'payment_ewallet_number', 'payment_qr_path', 'reservation_terms',
         'loan_rate_employed', 'loan_rate_ofw', 'loan_rate_business_owner',
-        'business_address', 'business_hours', 'business_phone', 'business_email',
+        'business_address', 'business_hours', 'business_phone', 'business_email', 'seller_price_guide',
     ];
 
     public const NUMERIC_KEYS = [
