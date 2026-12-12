@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../../lib/version'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
@@ -140,6 +141,7 @@ export default function AdminLayout() {
             <ExternalLink size={16} /> View public site
           </Link>
         </div>
+        <p className="px-4 pb-1 text-[11px] text-slate-500" title="Version of this system">DriveFlow v{APP_VERSION}</p>
         <div className="flex items-center gap-2 border-t border-white/10 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <NavLink to={isCeo ? '/ceo/account' : '/admin/account'} title="My account · change password"
             className={({ isActive }) => `flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1.5 py-1.5 ${isActive ? 'bg-white/10' : 'hover:bg-white/5'}`}>

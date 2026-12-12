@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../../lib/version'
 import { useEffect } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { MapPin, Clock, ShieldCheck, Phone, Mail, Landmark } from 'lucide-react'
@@ -54,7 +55,7 @@ export default function BuyerLayout() {
             <p className="flex items-center gap-2"><ShieldCheck size={15} className="text-slate-300" /> Legal documents ready on sale</p>
           </div>
         </div>
-        <p className="border-t border-white/10 py-4 text-center text-xs">© {new Date().getFullYear()} RDG Car Deals &amp; Services</p>
+        <p className="border-t border-white/10 py-4 text-center text-xs">© {new Date().getFullYear()} RDG Car Deals &amp; Services · v{APP_VERSION}</p>
       </footer>
       <CompareTray />
       <ChatWidget />

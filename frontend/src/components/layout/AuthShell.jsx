@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../../lib/version'
 import { Link } from 'react-router-dom'
 import { Rotate3d, ShieldCheck, Landmark } from 'lucide-react'
 import Logo from '../ui/Logo'
@@ -17,7 +18,7 @@ export default function AuthShell({ children }) {
             <li className="flex items-center gap-3"><ShieldCheck size={18} className="text-white" /> Every sign-in protected by an emailed code</li>
           </ul>
         </div>
-        <p className="relative text-xs text-slate-500">© {new Date().getFullYear()} RDG Car Deals &amp; Services</p>
+        <p className="relative text-xs text-slate-500">© {new Date().getFullYear()} RDG Car Deals &amp; Services · v{APP_VERSION}</p>
       </aside>
       <div className="rdg-pattern flex flex-1 items-center justify-center p-4">
         <div className="w-full max-w-sm animate-rdg-fade-up">
