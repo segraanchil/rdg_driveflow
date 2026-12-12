@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  Plus, Pencil, Trash2, ExternalLink, CarFront, Rotate3d, Image as ImageIcon, Armchair, ChevronLeft, ChevronRight, Upload, Info, X, Check, Eye, Camera, Film, Lock, CalendarX,
+  Plus, Pencil, Trash2, ExternalLink, CarFront, Rotate3d, Image as ImageIcon, Armchair, ChevronLeft, ChevronRight, Upload, Info, X, Check, Eye, Camera, Film, Lock, CalendarX, ArrowLeft, ArrowRight,
 } from 'lucide-react'
 import apiClient, { backendUrl } from '../../api/client'
 import { Modal, useConfirm } from '../../components/ui/Modal'
-import { EmptyState, Field, ListSkeleton, PageHeader, SearchInput, StatusBadge, Tabs } from '../../components/ui/kit'
+import { EmptyState, Field, ListSkeleton, PageHeader, ProgressSteps, SearchInput, StatusBadge, Tabs } from '../../components/ui/kit'
 import { apiError, formatDate, km, peso } from '../../lib/format'
 import { toast } from '../../lib/toast'
 import Select from '../../components/ui/Select'
@@ -23,6 +23,17 @@ const TRANSMISSIONS = ['Automatic', 'Manual', 'CVT']
 const FUELS = ['Gasoline', 'Diesel', 'Hybrid', 'Electric']
 const BODIES = ['Sedan', 'Hatchback', 'SUV', 'MPV', 'Pickup', 'Van', 'Crossover', 'Coupe']
 const THIS_YEAR = new Date().getFullYear()
+
+// The car form goes step by step, like Sell Your Car. Each step lists the fields that must be filled before moving on.
+const STEPS = [['car', 'Vehicle'], ['papers', 'Papers'], ['photos', 'Photos'], ['price', 'Pricing'], ['status', 'Status']]
+const REQUIRED = { make: [0, 'Make'], model: [0, 'Model'], year: [0, 'Year'], mileage: [0, 'Mileage'], acquisition_cost: [3, 'Acquisition cost'] }
+const FIELD_STEP = {
+  make: 0, model: 0, year: 0, acquired_year: 0, mileage: 0, transmission: 0, fuel_type: 0, body_type: 0, color: 0, engine: 0, seats: 0, drivetrain: 0, tags: 0, description: 0, features: 0,
+  plate_number: 1, engine_number: 1, chassis_number: 1, registration_expiry: 1,
+  photos: 2, media_type: 2,
+  acquisition_cost: 3, repair_fees: 3, margin_percent: 3,
+  status: 4,
+}
 
 /** 'expired' | 'soon' (within 30 days) | null, for cars still in stock. */
 function registrationState(v) {
@@ -250,6 +261,8 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved, onRecordsChanged
   const [mediaType, setMediaType] = useState('photo')
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
+  const [step, setStep] = useState(0)
+  const lastStep = STEPS.length - 1
   const locked = vehicle && ['reserved', 'sold'].includes(vehicle.status)
   const [records, setRecords] = useState(null) // expenses, documents, history (existing cars)
   const costLocked = Boolean(records?.cost_locked)
@@ -270,8 +283,37 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved, onRecordsChanged
   const previews = useMemo(() => files.map((f) => ({ name: f.name, url: URL.createObjectURL(f) })), [files])
   useEffect(() => () => previews.forEach((p) => URL.revokeObjectURL(p.url)), [previews])
 
+  function missing() {
+    // Acquisition cost is locked (and already set) once a car has expenses or a sale.
+    return Object.entries(REQUIRED).find(([k]) => !(k === 'acquisition_cost' && costLocked) && String(form[k] ?? '').trim() === '')
+  }
+
+  function go(n) {
+    setStep(n)
+    document.getElementById('vehicle-form')?.scrollIntoView({ block: 'start' })
+  }
+
+  function next() {
+    const m = missing()
+    if (m && m[1][0] <= step) {
+      setErrors({ [m[0]]: `${m[1][1]} is required.` })
+      if (m[1][0] !== step) go(m[1][0])
+      return
+    }
+    setErrors({})
+    go(Math.min(step + 1, lastStep))
+  }
+
   async function submit(e) {
     e.preventDefault()
+    // A new car goes step by step. Enter (or Next) moves on; only the last step adds it.
+    if (!vehicle && step < lastStep) return next()
+    const m = missing()
+    if (m) {
+      setErrors({ [m[0]]: `${m[1][1]} is required.` })
+      go(m[1][0])
+      return
+    }
     setErrors({})
     setSaving(true)
     const body = new FormData()
@@ -294,7 +336,10 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved, onRecordsChanged
       setFiles([])
       onSaved(data, false)
     } catch (err) {
-      setErrors(Object.fromEntries(Object.entries(err.response?.data?.errors ?? {}).map(([k, v]) => [k.replace(/\..*/, ''), v[0]])))
+      const found = Object.fromEntries(Object.entries(err.response?.data?.errors ?? {}).map(([k, v]) => [k.replace(/\..*/, ''), v[0]]))
+      setErrors(found)
+      const first = Object.keys(found).map((k) => FIELD_STEP[k]).filter((n) => n != null).sort((a, b) => a - b)[0]
+      if (first != null) go(first)
       if (err.response?.status === 422) toast.error(apiError(err))
     } finally {
       setSaving(false)
@@ -342,14 +387,18 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved, onRecordsChanged
       title={vehicle ? `Edit ${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.stock_number ? ` · ${vehicle.stock_number}` : ''}` : 'Add a vehicle'}
       footer={
         <>
-          <button type="button" onClick={onClose} className="rdg-btn-ghost">Cancel</button>
-          <button type="submit" form="vehicle-form" disabled={saving} className="rdg-btn">{saving ? 'Saving…' : vehicle ? 'Save changes' : 'Add vehicle'}</button>
+          {step > 0
+            ? <button type="button" onClick={() => go(step - 1)} className="rdg-btn-ghost"><ArrowLeft size={15} /> Back</button>
+            : <button type="button" onClick={onClose} className="rdg-btn-ghost">Cancel</button>}
+          {step < lastStep && <button type="button" onClick={next} className={vehicle ? 'rdg-btn-ghost' : 'rdg-btn'}>Next <ArrowRight size={15} /></button>}
+          {(vehicle || step === lastStep) && <button type="submit" form="vehicle-form" disabled={saving} className="rdg-btn">{saving ? 'Saving…' : vehicle ? 'Save changes' : 'Add vehicle'}</button>}
         </>
       }
     >
-      <form id="vehicle-form" onSubmit={submit} className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <form id="vehicle-form" noValidate onSubmit={submit} className="mx-auto max-w-3xl space-y-5">
+        <ProgressSteps size="sm" steps={STEPS} current={step} onSelect={(i) => (vehicle || i <= step ? go(i) : next())} />
         <div className="space-y-6">
-          <Section title="Vehicle">
+          {step === 0 && <Section title="Vehicle">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Field label="Make" error={errors.make}><input required value={form.make} onChange={set('make')} placeholder="Toyota" className="w-full" /></Field>
               <Field label="Model" error={errors.model}><input required value={form.model} onChange={set('model')} placeholder="Vios 1.3 E" className="w-full" /></Field>
@@ -380,9 +429,9 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved, onRecordsChanged
             <Field label="Features (one per line)" className="mt-3" error={errors.features}>
               <textarea rows={3} value={form.features ?? ''} onChange={set('features')} className="w-full" placeholder={'Touchscreen with Apple CarPlay\nReverse camera\nDual airbags'} />
             </Field>
-          </Section>
+          </Section>}
 
-          <Section title="Registration (for the Deed of Sale — not shown publicly)">
+          {step === 1 && <Section title="Registration (for the Deed of Sale — not shown publicly)">
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Plate no." error={errors.plate_number}><input value={form.plate_number ?? ''} onChange={set('plate_number')} className="w-full uppercase" /></Field>
               <Field label="Motor / engine no." error={errors.engine_number}><input value={form.engine_number ?? ''} onChange={set('engine_number')} className="w-full uppercase" /></Field>
@@ -393,9 +442,18 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved, onRecordsChanged
               <p className="mt-1 text-[11px] text-slate-500">Staff get a reminder 30 days before it expires.</p>
               {errors.registration_expiry && <p className="text-xs font-semibold text-red-600">{errors.registration_expiry}</p>}
             </div>
-          </Section>
+          </Section>}
 
-          <Section title={`Photos, 360° & videos (${photos} photo${photos === 1 ? '' : 's'}, ${frames} frame${frames === 1 ? '' : 's'}, ${videos} video${videos === 1 ? '' : 's'})`}>
+          {step === 1 && vehicle && records && (
+            <Section title={`Documents (${records.documents.length})`}>
+              <DocumentsPanel vehicleId={vehicle.id} records={records} onChange={recordsChanged} />
+            </Section>
+          )}
+          {step === 1 && !vehicle && (
+            <p className="flex gap-2 rounded-xl bg-sky-50 p-3 text-xs text-sky-800"><Info size={14} className="mt-0.5 shrink-0" /><span>Add the OR/CR and other papers after saving the car. They are not public.</span></p>
+          )}
+
+          {step === 2 && <Section title={`Photos, 360° & videos (${photos} photo${photos === 1 ? '' : 's'}, ${frames} frame${frames === 1 ? '' : 's'}, ${videos} video${videos === 1 ? '' : 's'})`}>
             {media.length > 0 && (
               <div className="mb-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
                 {media.map((m, i) => (
@@ -465,11 +523,9 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved, onRecordsChanged
               )}
               {errors.photos && <p className="mt-2 text-xs font-semibold text-red-600">{errors.photos}</p>}
             </div>
-          </Section>
-        </div>
+          </Section>}
 
-        <div className="space-y-6">
-          <Section title="Pricing">
+          {step === 3 && <Section title="Pricing">
             <div className="space-y-3">
               <Field label={<>Acquisition cost {costLocked && <Lock size={12} className="inline" />}</>} error={errors.acquisition_cost}>
                 {costLocked ? <p className="rounded-lg bg-slate-100 px-3 py-2 font-semibold tabular-nums text-slate-700">{peso(form.acquisition_cost)}</p>
@@ -494,9 +550,9 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved, onRecordsChanged
                 <div className="flex justify-between border-t border-slate-200 pt-1.5 text-base font-extrabold text-slate-900"><dt>Selling price</dt><dd className="tabular-nums">{peso(price)}</dd></div>
               </dl>
             </div>
-          </Section>
+          </Section>}
 
-          <Section title="Status">
+          {step === 4 && <Section title="Status">
             {vehicle?.status === 'for_inspection' ? (
               <PublishPanel vehicle={vehicle} media={media} price={price} onPublished={(data) => onSaved(data, false)} />
             ) : locked ? (
@@ -512,17 +568,12 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved, onRecordsChanged
                 ))}
               </div>
             )}
-          </Section>
+          </Section>}
 
-          {vehicle && records && (
-            <>
-              <Section title={`Documents (${records.documents.length})`}>
-                <DocumentsPanel vehicleId={vehicle.id} records={records} onChange={recordsChanged} />
-              </Section>
-              <Section title="History">
-                <HistoryPanel records={records} />
-              </Section>
-            </>
+          {step === 4 && vehicle && records && (
+            <Section title="History">
+              <HistoryPanel records={records} />
+            </Section>
           )}
         </div>
       </form>

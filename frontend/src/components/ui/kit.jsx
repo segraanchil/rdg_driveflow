@@ -112,7 +112,7 @@ export function StatTile({ icon: Icon, label, value, hint, tone = 'emerald', to 
  * The columns have no gap, so each line runs exactly from the previous circle's centre to this one's.
  *   steps: [[key, label]], current: index of the step in progress, complete: every step done.
  */
-export function ProgressSteps({ steps, current, complete = false, size = 'md', className = '' }) {
+export function ProgressSteps({ steps, current, complete = false, size = 'md', className = '', onSelect }) {
   const box = size === 'sm' ? 'h-6 w-6 text-[11px]' : 'h-8 w-8 text-xs'
   const lineTop = size === 'sm' ? 'top-[11px]' : 'top-[15px]'
   return (
@@ -132,6 +132,7 @@ export function ProgressSteps({ steps, current, complete = false, size = 'md', c
               {now && <span className="absolute inset-0 animate-ping rounded-full ring-2 ring-slate-900/30 motion-reduce:hidden" />}
             </span>
             <span className={`mt-1.5 px-1 text-[11px] font-semibold leading-tight sm:text-xs ${done || now ? 'text-slate-800' : 'text-slate-400'}`}>{label}</span>
+            {onSelect && <button type="button" onClick={() => onSelect(i)} aria-label={`Go to step ${i + 1}: ${label}`} className="absolute inset-0 z-20 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500" />}
           </li>
         )
       })}
