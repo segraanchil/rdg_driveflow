@@ -41,6 +41,11 @@ class LeadToInventory
             'transmission' => $s['transmission'] ?? null,
             'fuel_type' => $s['fuel_type'] ?? null,
             'color' => $s['color'] ?? null,
+            'acquired_year' => $s['acquired_year'] ?? null,
+            'plate_number' => $s['plate_number'] ?? null,
+            'engine_number' => $s['engine_number'] ?? null,
+            'chassis_number' => $s['chassis_number'] ?? null,
+            'body_type' => $s['body_type'] ?? null,
             'description' => $notes !== '' ? mb_substr($notes, 0, 3000) : null,
             // Decimal columns: pass strings so the money cast doesn't round-trip through floats.
             'acquisition_cost' => number_format($cost, 2, '.', ''),
@@ -59,6 +64,21 @@ class LeadToInventory
             $copy = 'uploads/vehicle_media/lead'.$lead->id.'-'.$i.'-'.basename($path);
             Storage::disk('public')->copy($path, $copy);
             VehicleMedia::create(['vehicle_id' => $vehicle->id, 'type' => VehicleMedia::TYPE_PHOTO, 'file_path' => $copy, 'sort_order' => $i]);
+        }
+
+        // The seller's OR/CR is filed with the car (private, every opening is logged).
+        if ($lead->orcr_path && Storage::disk('local')->exists($lead->orcr_path)) {
+            $copy = "vehicle_documents/{$vehicle->id}/".basename($lead->orcr_path);
+            Storage::disk('local')->copy($lead->orcr_path, $copy);
+            $vehicle->documents()->create([
+                'type' => 'or_cr',
+                'label' => 'From the seller (lead #'.$lead->id.')',
+                'file_path' => $copy,
+                'original_name' => $lead->orcr_name ?: basename($lead->orcr_path),
+                'mime' => $lead->orcr_mime,
+                'size' => Storage::disk('local')->size($copy),
+                'uploaded_by' => null,
+            ]);
         }
 
         AdminAlert::notify('lead', 'New car to inspect', "The {$vehicle->year} {$vehicle->make} {$vehicle->model} was added to Inventory as “For inspection”. Inspect it, upload its 360° photos, then publish it.", '/admin/inventory?status=for_inspection');

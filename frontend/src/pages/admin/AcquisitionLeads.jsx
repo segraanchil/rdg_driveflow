@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Gauge, CalendarDays, UserRound, Mail, ImageOff, X, ChevronLeft, ChevronRight, StickyNote, CarFront, Check,
-  Search, Send, ThumbsUp, Ban, Lock, Hourglass, Phone, Expand, ArrowRight,
+  Search, Send, ThumbsUp, Ban, Lock, Hourglass, Phone, Expand, ArrowRight, FileText,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import apiClient, { backendUrl } from '../../api/client'
@@ -133,6 +133,15 @@ function LeadCard({ lead, onSaved, onPhoto }) {
     if (ok && await save('offer_made')) toast.success('Offer sent to the seller')
   }
 
+  async function openOrcr() {
+    try {
+      const { data } = await apiClient.get(`/shared/acquisition-leads/${lead.id}/orcr`, { responseType: 'blob', loadingText: 'Opening the OR/CR…', quietErrors: true })
+      window.open(URL.createObjectURL(data), '_blank', 'noopener')
+    } catch {
+      toast.error('Could not open the OR/CR.')
+    }
+  }
+
   async function markAccepted() {
     const ok = await confirm({
       title: 'Seller said yes outside the app?',
@@ -212,10 +221,19 @@ function LeadCard({ lead, onSaved, onPhoto }) {
               ['Fuel', specs.fuel_type],
               ['Color', specs.color],
               ['Location', specs.location],
+              ['Year acquired', specs.acquired_year],
+              ['Plate no.', specs.plate_number],
+              ['Engine no.', specs.engine_number],
+              ['Chassis no.', specs.chassis_number],
+              ['Body type', specs.body_type],
             ].filter(([, v]) => v).map(([k, v]) => (
               <div key={k} className="rounded-lg bg-slate-50 px-2.5 py-2"><dt className="text-slate-400">{k}</dt><dd className="font-semibold text-slate-800">{v}</dd></div>
             ))}
           </dl>
+
+          {lead.has_orcr && (
+            <button type="button" onClick={openOrcr} className="rdg-btn-ghost mt-3 py-2"><FileText size={15} /> Open the OR/CR</button>
+          )}
 
           {specs.condition_notes && (
             <div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">

@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AcquisitionLead;
+use App\Models\ActivityLog;
+use App\Support\Activity;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -18,6 +21,15 @@ class AcquisitionLeadReviewController extends Controller
     public function index(Request $request)
     {
         return response()->json(AcquisitionLead::with(['seller', 'vehicle:id,acquisition_lead_id,status'])->latest()->paginate(50));
+    }
+
+    /** Opens the seller's OR/CR; every view is logged (it has the owner's name and address). */
+    public function orcr(AcquisitionLead $lead)
+    {
+        abort_unless($lead->orcr_path && Storage::disk('local')->exists($lead->orcr_path), 404);
+        Activity::log(ActivityLog::VIEWED, "Opened the OR/CR of lead #{$lead->id}", $lead);
+
+        return Storage::disk('local')->response($lead->orcr_path, $lead->orcr_name ?: 'OR-CR');
     }
 
     /**

@@ -49,7 +49,22 @@ class AcquisitionLead extends Model
         'closed_by',
         'offer_amount',
         'admin_notes',
+        'orcr_path',
+        'orcr_name',
+        'orcr_mime',
     ];
+
+    /** The OR/CR is private: only staff can open it through its own endpoint. */
+    protected $hidden = ['orcr_path', 'orcr_mime'];
+
+    protected $appends = ['has_orcr'];
+
+    public function getHasOrcrAttribute(): bool
+    {
+        return ! empty($this->orcr_path);
+    }
+
+    protected array $activityIgnore = ['orcr_path'];
 
     protected $casts = [
         'vehicle_specs' => 'array',

@@ -241,6 +241,7 @@ class InventoryController extends Controller
             'make' => [$required, 'string', 'max:60'],
             'model' => [$required, 'string', 'max:60'],
             'year' => [$required, 'integer', 'min:1980', 'max:'.(now()->year + 1)],
+            'acquired_year' => ['sometimes', 'nullable', 'integer', 'min:1950', 'max:'.now()->year],
             'mileage' => [$required, 'integer', 'min:0'],
             'acquisition_cost' => [$required, 'numeric', 'min:0'],
             'repair_fees' => ['sometimes', 'nullable', 'numeric', 'min:0'],

@@ -34,6 +34,7 @@ class Vehicle extends Model
         'make',
         'model',
         'year',
+        'acquired_year',
         'mileage',
         'transmission',
         'fuel_type',

@@ -17,7 +17,7 @@ import { DocumentsPanel, ExpensesPanel, HistoryPanel } from '../../components/ad
 const BLANK = {
   make: '', model: '', year: '', mileage: '', transmission: '', fuel_type: '', body_type: '', color: '',
   acquisition_cost: '', repair_fees: '', margin_percent: 12, status: 'available',
-  plate_number: '', engine_number: '', chassis_number: '', registration_expiry: '', description: '', engine: '', seats: '', drivetrain: '', features: '', tags: [],
+  acquired_year: '', plate_number: '', engine_number: '', chassis_number: '', registration_expiry: '', description: '', engine: '', seats: '', drivetrain: '', features: '', tags: [],
 }
 const TRANSMISSIONS = ['Automatic', 'Manual', 'CVT']
 const FUELS = ['Gasoline', 'Diesel', 'Hybrid', 'Electric']
@@ -354,6 +354,7 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved, onRecordsChanged
               <Field label="Make" error={errors.make}><input required value={form.make} onChange={set('make')} placeholder="Toyota" className="w-full" /></Field>
               <Field label="Model" error={errors.model}><input required value={form.model} onChange={set('model')} placeholder="Vios 1.3 E" className="w-full" /></Field>
               <Field label="Year" error={errors.year}><input required type="number" min="1980" max={new Date().getFullYear() + 1} value={form.year} onChange={set('year')} className="w-full" /></Field>
+              <Field label="Year acquired" hint="Year the owner got it" error={errors.acquired_year}><input type="number" min="1950" max={new Date().getFullYear()} value={form.acquired_year ?? ''} onChange={set('acquired_year')} className="w-full" /></Field>
               <Field label="Mileage" error={errors.mileage}><KmInput required value={form.mileage} onChange={(v) => setForm((f) => ({ ...f, mileage: v }))} placeholder="45,000" hint="short" /></Field>
               <Field label="Transmission" error={errors.transmission}>
                 <Select value={form.transmission ?? ''} onChange={set('transmission')} className="w-full"><option value="">—</option>{TRANSMISSIONS.map((t) => <option key={t}>{t}</option>)}</Select>

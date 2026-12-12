@@ -36,6 +36,13 @@ class AcquisitionLeadController extends Controller
             'contact_number' => ['required', 'string', 'max:30'],
             'condition_notes' => ['nullable', 'string', 'max:3000'],
             'photos' => ['required', 'array'],
+            // From the OR/CR (read in the browser, checked by the seller); all optional
+            'acquired_year' => ['nullable', 'integer', 'min:1950', 'max:'.now()->year],
+            'plate_number' => ['nullable', 'string', 'max:20'],
+            'engine_number' => ['nullable', 'string', 'max:40'],
+            'chassis_number' => ['nullable', 'string', 'max:40'],
+            'body_type' => ['nullable', 'string', 'max:30'],
+            'orcr' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:10240'],
         ];
         $messages = [
             'contact_number.required' => 'Add a mobile number so our appraiser can reach you.',
@@ -43,6 +50,8 @@ class AcquisitionLeadController extends Controller
             'asking_price.min' => 'The asking price looks too low. Enter the full amount in pesos, e.g. 450,000.',
             'transmission.required' => 'Choose the transmission.',
             'fuel_type.required' => 'Choose the fuel type.',
+            'orcr.mimes' => 'Upload the OR/CR as a photo (JPG, PNG) or a PDF.',
+            'orcr.max' => 'The OR/CR file can be up to 10 MB.',
             'registered_until.required' => 'Choose the year the car’s LTO registration is valid until (see the OR).',
         ];
         foreach (AcquisitionLead::PHOTO_SLOTS as $key => [$label, $required, $max]) {
@@ -70,10 +79,15 @@ class AcquisitionLeadController extends Controller
             }
         }
 
-        $specs = collect($data)->except('photos')->filter(fn ($v) => $v !== null && $v !== '')->all();
+        $specs = collect($data)->except(['photos', 'orcr'])->filter(fn ($v) => $v !== null && $v !== '')->all();
         $specs['complete_papers'] = $request->boolean('complete_papers');
 
+        // The OR/CR has the owner's name and address: keep it private, never in /storage.
+        $orcr = $request->file('orcr');
         $lead = AcquisitionLead::create([
+            'orcr_path' => $orcr?->store('lead_orcr', 'local'),
+            'orcr_name' => $orcr ? mb_substr($orcr->getClientOriginalName(), 0, 255) : null,
+            'orcr_mime' => $orcr?->getMimeType(),
             'seller_id' => $request->user()->id,
             'vehicle_specs' => $specs,
             'photos_path' => $photoPaths,
