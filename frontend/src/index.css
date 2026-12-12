@@ -9,7 +9,7 @@
  * tables and buttons, so no screen falls back to plain browser defaults.
  */
 @layer base {
-  html { -webkit-tap-highlight-color: transparent; }
+  html { -webkit-tap-highlight-color: transparent; color-scheme: light only; }
   body { @apply bg-brand-paper font-sans text-slate-700 antialiased; }
   ::selection { @apply bg-emerald-200 text-slate-900; }
 

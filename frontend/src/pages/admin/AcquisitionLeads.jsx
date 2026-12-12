@@ -24,6 +24,7 @@ const FILTERS = ['all', 'submitted', 'under_appraisal', 'offer_made', 'counter_o
 // The appraiser's scale (same words the seller uses) and the sections it is applied to; mirrors AcquisitionLead::RATINGS / APPRAISAL_SECTIONS.
 const RATINGS = ['Excellent', 'Good', 'Fair', 'Needs repair']
 const SECTIONS = [['exterior', 'Exterior and body'], ['interior', 'Interior'], ['engine', 'Engine and mechanical'], ['papers', 'Papers (OR/CR)']]
+const CARD_STEPS = [['review', 'Review'], ['appraisal', 'Appraisal'], ['offer', 'Offer']]
 const STEPS = [['submitted', 'Received'], ['under_appraisal', 'Appraising'], ['offer_made', 'Offer sent'], ['accepted', 'Deal']]
 const peso = (n) => `₱${Number(n).toLocaleString()}`
 
@@ -104,6 +105,8 @@ function LeadCard({ lead, onSaved, onPhoto }) {
   const [notes, setNotes] = useState(lead.admin_notes ?? '')
   const [revising, setRevising] = useState(false)
   const [appraisal, setAppraisal] = useState(lead.appraisal ?? {})
+  // The card is split in three parts, like the other step-by-step forms: Review, Appraisal, Offer.
+  const [tab, setTab] = useState(lead.status === 'submitted' ? 0 : lead.status === 'under_appraisal' ? 1 : 2)
   const [error, setError] = useState(null)
   const [confirm, confirmUi] = useConfirm()
   const status = STATUS[lead.status] ?? { label: lead.status, chip: 'bg-slate-100 text-slate-600' }
@@ -218,6 +221,9 @@ function LeadCard({ lead, onSaved, onPhoto }) {
             <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset ${status.chip}`}>{closed && <Lock size={11} />}{status.label}</span>
           </div>
 
+          <ProgressSteps className="mt-4" size="sm" steps={CARD_STEPS} current={tab} onSelect={setTab} />
+
+          {tab === 0 && <>
           <div className="mt-3 grid grid-cols-1 gap-1.5 text-sm sm:grid-cols-2">
             <p className="flex items-center gap-2 text-slate-600"><Gauge size={15} className="text-slate-400" /> {Number(specs.mileage ?? 0).toLocaleString()} km</p>
             <p className="flex items-center gap-2 text-slate-600"><CalendarDays size={15} className="text-slate-400" /> Sent {new Date(lead.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}</p>
@@ -256,10 +262,16 @@ function LeadCard({ lead, onSaved, onPhoto }) {
               {specs.condition_notes}
             </div>
           )}
+          {!closed && <button type="button" onClick={() => setTab(1)} className="rdg-btn mt-4 px-3 py-2 text-sm">Next: appraisal <ArrowRight size={15} /></button>}
+          </>}
 
-          <AppraisalPanel value={appraisal} onChange={setAppraisal} readOnly={closed}
+          {tab === 1 && <>
+          <AppraisalPanel alwaysOpen value={appraisal} onChange={setAppraisal} readOnly={closed}
             onSave={['submitted', 'under_appraisal'].includes(lead.status) ? async () => (await save('under_appraisal')) && toast.success('Appraisal saved') : null} />
+          {!closed && <button type="button" onClick={() => setTab(2)} className="rdg-btn mt-4 px-3 py-2 text-sm">Next: offer <ArrowRight size={15} /></button>}
+          </>}
 
+          {tab === 2 && <>
           <Stepper status={lead.status} />
 
           {/* Next step */}
@@ -346,6 +358,7 @@ function LeadCard({ lead, onSaved, onPhoto }) {
             )}
             {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           </div>
+          </>}
         </div>
       </div>
       {confirmUi}
@@ -354,16 +367,17 @@ function LeadCard({ lead, onSaved, onPhoto }) {
 }
 
 /** The appraiser's condition rating per section (same scale the seller uses) with a note each. No price is calculated from it; the offer stays the appraiser's decision. */
-function AppraisalPanel({ value, onChange, readOnly, onSave }) {
+function AppraisalPanel({ value, onChange, readOnly, onSave, alwaysOpen = false }) {
   const filled = SECTIONS.some(([k]) => value?.[k]?.rating || value?.[k]?.notes)
-  const [open, setOpen] = useState(false)
+  const [openState, setOpen] = useState(false)
+  const open = alwaysOpen || openState
   if (readOnly && !filled) return null
   const set = (key, patch) => onChange({ ...value, [key]: { ...(value?.[key] ?? {}), ...patch } })
   return (
     <div className="mt-3 rounded-xl border border-slate-200">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} disabled={alwaysOpen} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left disabled:cursor-default">
         <span className="text-sm font-bold text-slate-900">Appraisal by section</span>
-        <span className="flex items-center gap-2 text-xs text-slate-500">{SECTIONS.filter(([k]) => value?.[k]?.rating).length} of {SECTIONS.length} rated <ChevronRight size={14} className={`transition ${open ? 'rotate-90' : ''}`} /></span>
+        <span className="flex items-center gap-2 text-xs text-slate-500">{SECTIONS.filter(([k]) => value?.[k]?.rating).length} of {SECTIONS.length} rated {!alwaysOpen && <ChevronRight size={14} className={`transition ${open ? 'rotate-90' : ''}`} />}</span>
       </button>
       {open && (
         <div className="space-y-3 border-t border-slate-100 p-3">
