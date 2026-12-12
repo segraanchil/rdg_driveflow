@@ -8,7 +8,9 @@ use App\Models\IntendedOwner;
 use App\Models\Reservation;
 use App\Models\Sale;
 use App\Models\User;
+use App\Support\EmailRules;
 use App\Support\PasswordRules;
+use App\Support\PersonName;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -30,11 +32,11 @@ class AccountController extends Controller
     {
         $this->customerOnly($request);
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            ...PersonName::rules(),
             'phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+\-\s()]{7,30}$/'],
-        ], ['phone.regex' => 'Enter a valid mobile number, e.g. 0917 123 4567.']);
+        ], ['phone.regex' => 'Enter a valid mobile number, e.g. 0917 123 4567.'] + PersonName::messages());
 
-        $request->user()->update($data);
+        $request->user()->update(PersonName::fromInput($data) + ['phone' => $data['phone'] ?? null]);
 
         return response()->json(['user' => $request->user()->fresh(), 'message' => 'Profile saved.']);
     }
@@ -67,9 +69,9 @@ class AccountController extends Controller
         $this->customerOnly($request);
         $user = $request->user();
         $data = $request->validate([
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => EmailRules::rules(Rule::unique('users', 'email')->ignore($user->id)),
             'current_password' => ['required', 'string'],
-        ], ['email.unique' => 'Another account already uses this email.']);
+        ], ['email.unique' => 'Another account already uses this email.'] + EmailRules::messages());
         $this->checkPassword($user, $data['current_password']);
 
         if (strcasecmp($data['email'], $user->email) === 0) {

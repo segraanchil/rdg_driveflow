@@ -19,7 +19,7 @@ export default function Register() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
 
-  const [form, setForm] = useState({ name: '', email: '', password: '', password_confirmation: '', role: params.get('role') === 'seller' ? 'seller' : 'buyer' })
+  const [form, setForm] = useState({ first_name: '', middle_name: '', last_name: '', email: '', password: '', password_confirmation: '', role: params.get('role') === 'seller' ? 'seller' : 'buyer' })
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
@@ -65,17 +65,27 @@ export default function Register() {
         </div>
 
         <label className="block">
-          <span className="rdg-label">Full name</span>
+          <span className="rdg-label">First name</span>
           <span className="relative block">
             <UserRound size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input required autoComplete="name" value={form.name} onChange={set('name')} className="w-full pl-9" placeholder="Juan Dela Cruz" />
+            <input required maxLength={80} autoComplete="given-name" value={form.first_name} onChange={set('first_name')} className="w-full pl-9" placeholder="Juan" />
           </span>
         </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className="rdg-label">Middle name <span className="font-normal text-slate-400">(optional)</span></span>
+            <input maxLength={80} autoComplete="additional-name" value={form.middle_name} onChange={set('middle_name')} className="w-full" placeholder="Santos" />
+          </label>
+          <label className="block">
+            <span className="rdg-label">Last name</span>
+            <input required maxLength={80} autoComplete="family-name" value={form.last_name} onChange={set('last_name')} className="w-full" placeholder="Dela Cruz" />
+          </label>
+        </div>
         <label className="block">
           <span className="rdg-label">Email</span>
           <span className="relative block">
             <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input type="email" required autoComplete="email" value={form.email} onChange={set('email')} className="w-full pl-9" placeholder="you@example.com" />
+            <input type="email" required autoComplete="email" pattern="[^@\s]+@[A-Za-z0-9][A-Za-z0-9.\-]*\.[A-Za-z]{2,}" title="A complete email address, like name@gmail.com" value={form.email} onChange={set('email')} className="w-full pl-9" placeholder="you@example.com" />
           </span>
         </label>
         <div>

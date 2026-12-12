@@ -83,9 +83,9 @@ function useSave() {
 
 function ProfileCard() {
   const { user, setUser } = useAuth()
-  const [form, setForm] = useState({ name: user.name ?? '', phone: user.phone ?? '' })
+  const [form, setForm] = useState({ first_name: user.first_name ?? '', middle_name: user.middle_name ?? '', last_name: user.last_name ?? '', phone: user.phone ?? '' })
   const { error, busy, run } = useSave()
-  const changed = form.name !== (user.name ?? '') || form.phone !== (user.phone ?? '')
+  const changed = ['first_name', 'middle_name', 'last_name', 'phone'].some((k) => form[k] !== (user[k] ?? ''))
 
   async function save(e) {
     e.preventDefault()
@@ -97,7 +97,9 @@ function ProfileCard() {
     <Section icon={UserRound} title="Profile" text="Shown to our staff on your reservations, test drives and offers.">
       <form onSubmit={save} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Full name"><input required maxLength={255} autoComplete="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full" /></Field>
+          <Field label="First name"><input required maxLength={80} autoComplete="given-name" value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} className="w-full" /></Field>
+          <Field label="Middle name (optional)"><input maxLength={80} autoComplete="additional-name" value={form.middle_name} onChange={(e) => setForm({ ...form, middle_name: e.target.value })} className="w-full" /></Field>
+          <Field label="Last name"><input required maxLength={80} autoComplete="family-name" value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} className="w-full" /></Field>
           <Field label="Mobile number" hint="So staff can call or text you about your car."><input type="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="0917 123 4567" className="w-full" /></Field>
         </div>
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
