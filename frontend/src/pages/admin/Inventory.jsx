@@ -529,7 +529,7 @@ function VehicleForm({ vehicle, globalMargin, onClose, onSaved, onRecordsChanged
   )
 }
 
-const MIN_FRAMES = 8 // same as Vehicle::MIN_FRAMES_TO_PUBLISH
+const MIN_FRAMES = 6 // same as Vehicle::MIN_FRAMES_TO_PUBLISH
 
 /**
  * A car bought through Sell Your Car stays hidden until it passes this checklist:

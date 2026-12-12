@@ -24,7 +24,7 @@ class Vehicle extends Model
     public const STATUS_FOR_INSPECTION = 'for_inspection';
 
     /** Real (non-sample) exterior 360° frames needed before a car bought from a seller can be published. */
-    public const MIN_FRAMES_TO_PUBLISH = 8;
+    public const MIN_FRAMES_TO_PUBLISH = 6;
 
     protected $fillable = [
         'stock_number',

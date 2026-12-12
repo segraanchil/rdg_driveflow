@@ -80,7 +80,7 @@ class InventoryController extends Controller
 
     public function update(Request $request, Vehicle $vehicle)
     {
-        $data = $this->validated($request, false);
+        $data = $this->validated($request, false, $vehicle);
         $photos = $request->file('photos', []);
         $mediaType = $request->input('media_type', VehicleMedia::TYPE_360_FRAME);
         unset($data['photos'], $data['media_type']);
@@ -227,9 +227,15 @@ class InventoryController extends Controller
         return response()->json($vehicle->load('media')->makeVisible(Vehicle::STAFF_FIELDS));
     }
 
-    private function validated(Request $request, bool $creating): array
+    private function validated(Request $request, bool $creating, ?Vehicle $vehicle = null): array
     {
         $required = $creating ? 'required' : 'sometimes';
+        $statuses = [Vehicle::STATUS_AVAILABLE, Vehicle::STATUS_UNDER_REPAIR, Vehicle::STATUS_RESERVED, Vehicle::STATUS_SOLD];
+        // A car bought from a seller stays "for inspection" until publish(): its edit form sends that
+        // status back unchanged with every save and upload, so accept it for that car only.
+        if ($vehicle?->status === Vehicle::STATUS_FOR_INSPECTION) {
+            $statuses[] = Vehicle::STATUS_FOR_INSPECTION;
+        }
 
         $data = $request->validate([
             'make' => [$required, 'string', 'max:60'],
@@ -239,7 +245,7 @@ class InventoryController extends Controller
             'acquisition_cost' => [$required, 'numeric', 'min:0'],
             'repair_fees' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'margin_percent' => ['sometimes', 'nullable', 'numeric', 'min:10', 'max:18'],
-            'status' => ['sometimes', Rule::in([Vehicle::STATUS_AVAILABLE, Vehicle::STATUS_UNDER_REPAIR, Vehicle::STATUS_RESERVED, Vehicle::STATUS_SOLD])],
+            'status' => ['sometimes', Rule::in($statuses)],
             'transmission' => ['sometimes', 'nullable', Rule::in(self::TRANSMISSIONS)],
             'fuel_type' => ['sometimes', 'nullable', Rule::in(self::FUEL_TYPES)],
             'body_type' => ['sometimes', 'nullable', 'string', 'max:30'],
